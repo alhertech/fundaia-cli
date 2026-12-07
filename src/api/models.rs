@@ -1389,6 +1389,10 @@ pub struct Member {
     pub last_seen_at: Option<String>,
     #[serde(default)]
     pub second_factor: Option<bool>,
+    /// The person deleted their Fundaia account: the server sends «Cuenta eliminada» as the name
+    /// and nothing else about them is theirs to show any more.
+    #[serde(default)]
+    pub account_deleted: bool,
 }
 
 #[derive(Debug, Serialize, Deserialize)]

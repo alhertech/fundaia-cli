@@ -18,6 +18,12 @@ esto, que es la razón de que exista el archivo.
 
 ## Unreleased
 
+## v0.83.0 — 2026-12-07
+
+- **`workspace members` reconoce una cuenta eliminada**: la fila se queda, con el nombre «Cuenta
+  eliminada», y sin GitHub, correo, papel ni última visita, como en la web. Con `--json`, cada
+  miembro dice `accountDeleted`.
+
 ## v0.82.0 — 2026-12-07
 
 - **`up` sube hasta 500 MB de código**, antes 100 MB. Con una plataforma anterior, el límite sigue

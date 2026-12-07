@@ -2,7 +2,7 @@ use anyhow::Result;
 use owo_colors::OwoColorize;
 
 use crate::api::client::ApiClient;
-use crate::api::models::WorkspaceClosure;
+use crate::api::models::{Member, WorkspaceClosure};
 use crate::exit::Refused;
 use crate::output::{self, Format};
 use crate::render::sanitise;
@@ -366,6 +366,51 @@ pub async fn require_second_factor(
     Ok(())
 }
 
+/// What one row of `workspace members` says. A deleted account keeps its row, so the history of who
+/// was there still reads right, but shows only the name the server gives it («Cuenta eliminada»):
+/// its GitHub, address, role and last visit are no longer anybody's, as on the web.
+struct MemberLine {
+    name: String,
+    github: String,
+    email: String,
+    role: String,
+    seen: String,
+}
+
+impl MemberLine {
+    fn of(member: &Member) -> Self {
+        let name = member
+            .display_name
+            .clone()
+            .unwrap_or_else(|| member.user_id.clone());
+        let none = || "—".to_string();
+        if member.account_deleted {
+            return Self {
+                name,
+                github: none(),
+                email: none(),
+                role: none(),
+                seen: none(),
+            };
+        }
+        Self {
+            name,
+            github: member
+                .github_login
+                .as_ref()
+                .map(|login| format!("@{login}"))
+                .unwrap_or_else(none),
+            email: member.email.clone().unwrap_or_else(none),
+            role: role_label(&member.role).to_string(),
+            seen: member
+                .last_seen_at
+                .as_deref()
+                .and_then(time::relative_time)
+                .unwrap_or_else(none),
+        }
+    }
+}
+
 pub async fn members(client: &ApiClient, reference: Option<&str>, format: Format) -> Result<()> {
     let workspace = client.find_workspace(reference).await?;
     let (members, invitations) = tokio::join!(
@@ -389,23 +434,12 @@ pub async fn members(client: &ApiClient, reference: Option<&str>, format: Format
     let mut table = Table::new(&["usuario", "github", "correo", "papel", "2fa", "visto"]);
 
     for member in &members? {
+        let shown = MemberLine::of(member);
         table.push(vec![
-            Cell::styled(
-                member
-                    .display_name
-                    .clone()
-                    .unwrap_or_else(|| member.user_id.clone()),
-                theme::strong(),
-            ),
-            Cell::plain(
-                member
-                    .github_login
-                    .as_ref()
-                    .map(|login| format!("@{login}"))
-                    .unwrap_or_else(|| "—".to_string()),
-            ),
-            Cell::plain(member.email.clone().unwrap_or_else(|| "—".to_string())),
-            Cell::plain(role_label(&member.role).to_string()),
+            Cell::styled(shown.name, theme::strong()),
+            Cell::plain(shown.github),
+            Cell::plain(shown.email),
+            Cell::plain(shown.role),
             match member.second_factor {
                 Some(true) => Cell::styled("sí", theme::success()),
                 Some(false) => Cell::styled(
@@ -418,14 +452,7 @@ pub async fn members(client: &ApiClient, reference: Option<&str>, format: Format
                 ),
                 None => Cell::styled("—", theme::muted()),
             },
-            Cell::styled(
-                member
-                    .last_seen_at
-                    .as_deref()
-                    .and_then(time::relative_time)
-                    .unwrap_or_else(|| "—".to_string()),
-                theme::muted(),
-            ),
+            Cell::styled(shown.seen, theme::muted()),
         ]);
     }
 
@@ -530,7 +557,56 @@ pub async fn remove(
 
 #[cfg(test)]
 mod tests {
-    use super::euros_of_cents;
+    use super::{euros_of_cents, MemberLine};
+    use crate::api::models::Member;
+
+    fn member(json: serde_json::Value) -> Member {
+        serde_json::from_value(json).expect("a member as the server sends it")
+    }
+
+    #[test]
+    fn it_should_show_only_the_name_of_a_deleted_account() {
+        let shown = MemberLine::of(&member(serde_json::json!({
+            "userId": "u_1",
+            "role": "admin",
+            "displayName": "Cuenta eliminada",
+            "githubLogin": "ana",
+            "email": "ana@example.com",
+            "lastSeenAt": "2026-12-01T10:00:00.000Z",
+            "accountDeleted": true,
+        })));
+        assert_eq!(shown.name, "Cuenta eliminada");
+        assert_eq!(
+            [shown.github, shown.email, shown.role, shown.seen],
+            ["—", "—", "—", "—"]
+        );
+    }
+
+    #[test]
+    fn it_should_show_a_member_from_a_platform_that_does_not_say_whether_the_account_is_deleted() {
+        let shown = MemberLine::of(&member(serde_json::json!({
+            "userId": "u_2",
+            "role": "member",
+            "displayName": "Ana",
+            "githubLogin": "ana",
+            "email": "ana@example.com",
+        })));
+        assert_eq!(shown.name, "Ana");
+        assert_eq!(shown.github, "@ana");
+        assert_eq!(shown.email, "ana@example.com");
+        assert_ne!(shown.role, "—");
+    }
+
+    #[test]
+    fn it_should_say_in_json_whether_the_account_is_deleted() {
+        let json = serde_json::to_value(member(serde_json::json!({
+            "userId": "u_1",
+            "role": "member",
+            "accountDeleted": true,
+        })))
+        .expect("serialises");
+        assert_eq!(json["accountDeleted"], true);
+    }
 
     #[test]
     fn it_should_write_a_refund_with_its_cents() {
