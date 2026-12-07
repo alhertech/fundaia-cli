@@ -1,0 +1,11 @@
+# Only the workflow's actions are updated here. The crate's own dependencies come from
+# alhertech/fundaia-apps (cli/Cargo.lock) and are changed there; Dependabot alerts still read
+# Cargo.lock in this repository and say when one of them has a known vulnerability.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: ci
