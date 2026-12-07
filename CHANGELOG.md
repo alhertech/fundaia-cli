@@ -18,6 +18,12 @@ esto, que es la razón de que exista el archivo.
 
 ## Unreleased
 
+## v0.83.1 — 2026-12-07
+
+- **`pin-project-lite` pasa a la 0.2.19.** La 0.2.17 que llevaba `Cargo.lock` está retirada de
+  crates.io por un fallo de comprobación en la macro; `cargo install --locked` avisaba de ello. No cambia
+  nada de lo que hace `fundaia`.
+
 ## v0.83.0 — 2026-12-07
 
 - **`workspace members` reconoce una cuenta eliminada**: la fila se queda, con el nombre «Cuenta
