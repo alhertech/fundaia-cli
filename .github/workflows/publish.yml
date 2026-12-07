@@ -1,0 +1,74 @@
+# Puts a release of the command line on crates.io with Trusted Publishing: no token is stored
+# anywhere. GitHub signs a short-lived identity for this workflow, crates.io trades it for a token
+# that lasts 30 minutes, and the auth action revokes it when the job ends.
+#
+# The source of this file is deploy/cli/github/ in alhertech/fundaia-apps. In alhertech/fundaia-cli
+# it is changed only by an owner: the app that copies cli/ there has no `workflows` permission and
+# deploy/cli/copy.sh keeps .github/ as it finds it.
+name: Publish on crates.io
+
+on:
+  release:
+    types: [published]
+
+permissions: {}
+
+concurrency:
+  group: crates-io-${{ github.event.release.tag_name }}
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    name: Publish the crate
+    # Only the releases the Beelink publishes, through the company's GitHub App, reach crates.io.
+    if: >-
+      startsWith(github.event.release.tag_name, 'cli-v') &&
+      !github.event.release.prerelease &&
+      github.event.release.author.login == 'fundaia-by-alher-tech[bot]'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    environment: crates-io
+    permissions:
+      contents: read # check out the tagged commit
+      id-token: write # the identity crates.io trades for a 30-minute token (Trusted Publishing)
+    env:
+      TAG: ${{ github.event.release.tag_name }}
+      RUSTUP_TOOLCHAIN: 1.94.1
+      CARGO_TERM_COLOR: never
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: refs/tags/${{ github.event.release.tag_name }}
+          persist-credentials: false
+
+      - name: Install the toolchain
+        run: rustup toolchain install "${RUSTUP_TOOLCHAIN}" --profile minimal
+
+      - name: Check the tag, the manifest and crates.io agree
+        id: check
+        run: |
+          set -euo pipefail
+          name="$(cargo metadata --no-deps --format-version 1 --locked | jq -r '.packages[0].name')"
+          version="$(cargo metadata --no-deps --format-version 1 --locked | jq -r '.packages[0].version')"
+          if [[ "${TAG}" != "cli-v${version}" ]]; then
+            echo "::error::${TAG} does not match ${name} ${version} in Cargo.toml"
+            exit 1
+          fi
+          index="$(curl -fsSL --retry 3 -A 'fundaia-cli release (github.com/alhertech/fundaia-cli)' \
+            "https://index.crates.io/${name:0:2}/${name:2:2}/${name}" || true)"
+          if jq -e --arg v "${version}" 'select(.vers == $v)' <<<"${index}" >/dev/null 2>&1; then
+            echo "${name} ${version} is already on crates.io"
+            echo "published=true" >>"${GITHUB_OUTPUT}"
+          else
+            echo "published=false" >>"${GITHUB_OUTPUT}"
+          fi
+
+      - uses: rust-lang/crates-io-auth-action@3268eb413133e2960fa4ae0e963ca76380c54cd9 # v1.0.6
+        if: steps.check.outputs.published == 'false'
+        id: auth
+
+      - name: Publish
+        if: steps.check.outputs.published == 'false'
+        run: cargo publish --locked
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token }}
