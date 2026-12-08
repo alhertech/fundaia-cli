@@ -2682,14 +2682,15 @@ struct SettingsArgs {
     project: String,
     service: String,
 
-    /// The repository this service builds from, as `owner/name`. Only for
-    /// a service created from GitHub; the way to follow a repository that
-    /// was renamed there. Read by the next deployment.
+    /// The repository this service builds from, as `owner/name`. For a
+    /// service created from GitHub, the way to follow a repository that was
+    /// renamed there; for one built from uploaded code, the way to build it
+    /// from GitHub from then on. Read by the next deployment.
     #[arg(long)]
     repo: Option<String>,
 
-    /// The branch to watch and build. Only for a service created from
-    /// GitHub. Read by the next deployment.
+    /// The branch to watch and build; `main` when an uploaded service
+    /// moves to a repository without one. Read by the next deployment.
     #[arg(long)]
     branch: Option<String>,
 

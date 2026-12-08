@@ -18,6 +18,11 @@ esto, que es la razón de que exista el archivo.
 
 ## Unreleased
 
+## v0.87.0 — 2026-12-08
+
+- **`fundaia settings --repo` también conecta a GitHub un servicio de código subido**: con `--branch`, o `main` si no
+  se dice, el siguiente despliegue clona el repositorio. La ayuda de las dos opciones lo explica.
+
 ## v0.86.0 — 2026-12-08
 
 - **`fundaia email withdraw` (o `desistir`) desiste del contrato de Correo** en los 14 días siguientes a
