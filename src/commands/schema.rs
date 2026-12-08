@@ -502,6 +502,7 @@ const EFFECT_OF: &[(&str, &str)] = &[
     ("email suppressions remove", "destroys"),
     ("email requests", "reads"),
     ("email plan", "reads"),
+    ("email withdraw", "destroys"),
     ("monitors rotate", "destroys"),
     ("alerts", "reads"),
     ("alerts list", "reads"),

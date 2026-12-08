@@ -8,7 +8,8 @@ use crate::api::models::email::{
     EmailOverview, EmailPlan, EmailSubscription, EmailTotals, OutboundSmtp,
 };
 use crate::commands::analytics::grouped;
-use crate::commands::team::{counted, project_for};
+use crate::commands::team::{address, counted, project_for};
+use crate::exit::Refused;
 use crate::output::Format;
 use crate::render::table::{Cell, Table};
 use crate::render::{sanitise, theme, time};
@@ -19,15 +20,27 @@ pub struct PlanArgs {
     #[arg(long, value_name = "ESPACIO")]
     workspace: Option<String>,
 
-    /// Contrata un plan sin suscripción aún: imprime la dirección de pago de
-    /// Stripe (pro o escala). Con suscripción, el plan se cambia en --portal.
-    #[arg(long, value_name = "PLAN", conflicts_with = "portal")]
-    checkout: Option<String>,
+    /// Imprime la dirección de la web donde se contrata un plan de Correo:
+    /// allí se marcan las casillas del contrato y se paga en Stripe. Con
+    /// suscripción, se gestiona en --portal.
+    #[arg(long, conflicts_with_all = ["portal", "workspace"])]
+    checkout: bool,
 
-    /// Imprime la dirección del portal de Stripe: cambio de plan, facturas,
-    /// tarjeta y baja.
+    /// Imprime la dirección del portal de Stripe de la suscripción, donde se
+    /// gestiona (la tarjeta y la baja, según lo que permita la instancia).
     #[arg(long)]
     portal: bool,
+}
+
+#[derive(Args)]
+pub struct WithdrawArgs {
+    /// El espacio: su id, slug o nombre. Sin él, el del proyecto.
+    #[arg(long, value_name = "ESPACIO")]
+    workspace: Option<String>,
+
+    /// El slug o el nombre del espacio, para mostrar que va en serio.
+    #[arg(long, value_name = "ESPACIO")]
+    confirm: Option<String>,
 }
 
 fn transport_lines(transport: &str, outbound: Option<&OutboundSmtp>) -> Vec<String> {
@@ -260,17 +273,56 @@ async fn workspace_of(
     client: &ApiClient,
     project: Option<&str>,
     workspace: Option<&str>,
-) -> Result<String> {
+) -> Result<(String, Option<String>)> {
     if let Some(reference) = workspace {
-        return Ok(client.find_workspace(Some(reference)).await?.id);
+        return Ok((client.find_workspace(Some(reference)).await?.id, None));
     }
     let project = project_for(client, project).await?;
-    Ok(client
+    let workspace_id = client
         .email_overview(&project.id)
         .await?
         .body
         .subscription
-        .workspace_id)
+        .workspace_id;
+    Ok((workspace_id, Some(project.id)))
+}
+
+fn checkout_refusal(subscription: &EmailSubscription) -> Option<&'static str> {
+    if subscription.subscribed {
+        return Some(
+            "Este espacio ya tiene un plan de Correo: se gestiona con fundaia email plan --portal.",
+        );
+    }
+    if !subscription.governed {
+        return Some("Este espacio no tiene límites de Correo: no hay plan que contratar.");
+    }
+    if !subscription.selling || subscription.on_sale.is_empty() {
+        return Some("Esta instancia todavía no vende planes de Correo.");
+    }
+    None
+}
+
+fn correo_page(project_id: &str) -> String {
+    format!("/p/{project_id}/correo")
+}
+
+async fn checkout(client: &ApiClient, project: Option<&str>, format: Format) -> Result<()> {
+    let project = project_for(client, project).await?;
+    let subscription = client.email_overview(&project.id).await?.body.subscription;
+    if let Some(refusal) = checkout_refusal(&subscription) {
+        anyhow::bail!(refusal);
+    }
+    let url = address(client, &correo_page(&project.id));
+    if format.answered_in_json(&serde_json::json!({ "url": url })) {
+        return Ok(());
+    }
+    println!(
+        "  {}",
+        "Contrata en la web: marca las casillas del contrato y paga en Stripe."
+            .style(theme::muted())
+    );
+    println!("  {}", sanitise::plain(&url));
+    Ok(())
 }
 
 pub async fn plan(
@@ -279,21 +331,16 @@ pub async fn plan(
     args: &PlanArgs,
     format: Format,
 ) -> Result<()> {
-    let workspace_id = workspace_of(client, project, args.workspace.as_deref()).await?;
-
-    if let Some(plan) = args.checkout.as_deref() {
-        let answer = client.email_checkout(&workspace_id, plan.trim()).await?;
-        if !format.answered_in_json(&answer.raw) {
-            println!(
-                "  {}",
-                "Paga en Stripe y el plan cambia solo:".style(theme::muted())
-            );
-            println!("  {}", sanitise::plain(&answer.body.url));
-        }
-        return Ok(());
+    if args.checkout {
+        return checkout(client, project, format).await;
     }
+    let (workspace_id, project_id) =
+        workspace_of(client, project, args.workspace.as_deref()).await?;
+
     if args.portal {
-        let answer = client.email_portal(&workspace_id).await?;
+        let answer = client
+            .email_portal(&workspace_id, project_id.as_deref())
+            .await?;
         if !format.answered_in_json(&answer.raw) {
             println!("  {}", sanitise::plain(&answer.body.url));
         }
@@ -305,6 +352,57 @@ pub async fn plan(
         return Ok(());
     }
     print_subscription(&answer.body);
+    Ok(())
+}
+
+fn withdrawal_refusal(name: &str, slug: &str, deadline_in: Option<&str>) -> String {
+    match deadline_in {
+        Some(deadline_in) => format!(
+            "desistir cancela ahora mismo la suscripción de Correo de `{name}`, el espacio vuelve al plan Gratis de Correo y se te devuelve lo que pagaste o, si pediste que empezara ya, la cuota de los días que no hayas usado; el plazo acaba {deadline_in}: repite con --confirm {slug}"
+        ),
+        None => format!(
+            "`{name}` no tiene un contrato de Correo del que pueda desistir: ya pasaron los 14 días, no hay suscripción de Correo, se contrató como empresa o ya desististe"
+        ),
+    }
+}
+
+pub async fn withdraw(
+    client: &ApiClient,
+    project: Option<&str>,
+    args: &WithdrawArgs,
+    format: Format,
+) -> Result<()> {
+    let (workspace_id, _) = workspace_of(client, project, args.workspace.as_deref()).await?;
+    let workspace = client.find_workspace(Some(&workspace_id)).await?;
+    let confirmation = args.confirm.as_deref();
+
+    if confirmation != Some(workspace.slug.as_str())
+        && confirmation != Some(workspace.name.as_str())
+    {
+        let status = client.email_withdrawal_status(&workspace.id).await?;
+        let deadline_in = status.available_until.as_deref().map(time::until);
+        return Err(Refused::invalid(withdrawal_refusal(
+            &workspace.name,
+            &workspace.slug,
+            deadline_in.as_deref(),
+        ))
+        .into());
+    }
+
+    let withdrawal = client.email_withdraw(&workspace.id).await?;
+    if format.answered_in_json(&withdrawal) {
+        return Ok(());
+    }
+
+    println!(
+        "  {} Has desistido del contrato de Correo de {}: suscripción cancelada y {} reembolsados.",
+        theme::CHECK.style(theme::success()),
+        sanitise::plain(&workspace.name).style(theme::strong()),
+        euros(withdrawal.refunded_cents),
+    );
+    hint(
+        "El espacio vuelve al plan Gratis de Correo. Te hemos enviado la confirmación por correo.",
+    );
     Ok(())
 }
 
@@ -389,15 +487,11 @@ fn print_subscription(subscription: &EmailSubscription) {
 
 fn plan_hint(subscription: &EmailSubscription) -> Option<String> {
     if subscription.subscribed {
-        return Some(
-            "Cambia de plan, la tarjeta o las facturas en: fundaia email plan --portal".to_owned(),
-        );
+        return Some("La suscripción se gestiona en: fundaia email plan --portal".to_owned());
     }
-    (subscription.selling && !subscription.on_sale.is_empty()).then(|| {
-        format!(
-            "fundaia email plan --checkout {}",
-            subscription.on_sale.join("|")
-        )
+    checkout_refusal(subscription).is_none().then(|| {
+        "Contrata en la web, con las casillas del contrato: fundaia email plan --checkout"
+            .to_owned()
     })
 }
 
@@ -420,6 +514,17 @@ mod tests {
 
     fn overview() -> EmailOverview {
         serde_json::from_str(OVERVIEW).expect("the overview the server sends parses")
+    }
+
+    #[test]
+    fn it_should_ask_for_the_workspace_slug_to_withdraw_from_correo() {
+        assert!(withdrawal_refusal("Tienda", "tienda", Some("en 3 días"))
+            .ends_with("repite con --confirm tienda"));
+    }
+
+    #[test]
+    fn it_should_say_a_business_contract_has_no_correo_withdrawal() {
+        assert!(withdrawal_refusal("Tienda", "tienda", None).contains("se contrató como empresa"));
     }
 
     #[test]
@@ -469,15 +574,54 @@ mod tests {
         );
     }
 
-    #[test]
-    fn it_should_offer_checkout_to_a_workspace_without_a_subscription() {
+    fn on_sale() -> EmailSubscription {
         let mut subscription = overview().subscription;
+        subscription.governed = true;
         subscription.selling = true;
         subscription.on_sale = vec!["pro".to_owned(), "escala".to_owned()];
-        assert_eq!(
-            plan_hint(&subscription).as_deref(),
-            Some("fundaia email plan --checkout pro|escala")
+        subscription
+    }
+
+    #[test]
+    fn it_should_offer_checkout_to_a_workspace_without_a_subscription() {
+        assert!(plan_hint(&on_sale()).is_some_and(|hint| hint.ends_with("--checkout")));
+    }
+
+    #[test]
+    fn it_should_send_the_checkout_to_the_web_where_the_contract_is_accepted() {
+        assert_eq!(correo_page("prj_1"), "/p/prj_1/correo");
+    }
+
+    #[test]
+    fn it_should_let_a_workspace_without_a_subscription_buy_a_plan() {
+        assert_eq!(checkout_refusal(&on_sale()), None);
+    }
+
+    #[test]
+    fn it_should_refuse_a_checkout_to_a_workspace_already_subscribed() {
+        let mut subscription = on_sale();
+        subscription.subscribed = true;
+        assert!(
+            checkout_refusal(&subscription).is_some_and(|refusal| refusal.ends_with("--portal."))
         );
+    }
+
+    #[test]
+    fn it_should_refuse_a_checkout_while_the_instance_sells_no_plan() {
+        let mut subscription = on_sale();
+        subscription.on_sale = Vec::new();
+        assert_eq!(
+            checkout_refusal(&subscription),
+            Some("Esta instancia todavía no vende planes de Correo.")
+        );
+    }
+
+    #[test]
+    fn it_should_refuse_a_checkout_to_an_ungoverned_workspace() {
+        let mut subscription = on_sale();
+        subscription.governed = false;
+        assert!(checkout_refusal(&subscription)
+            .is_some_and(|refusal| refusal.contains("no tiene límites")));
     }
 
     #[test]

@@ -102,9 +102,16 @@ enum EmailCommand {
     /// clave.
     Requests(suppressions::RequestsArgs),
 
-    /// El plan de correo del espacio con lo gastado este mes; --checkout y
-    /// --portal dan las direcciones de Stripe.
+    /// El plan de correo del espacio con lo gastado este mes; --checkout da la
+    /// página de la web donde se contrata y --portal, la de Stripe.
     Plan(overview::PlanArgs),
+
+    /// Desiste del contrato de Correo en los 14 días siguientes a contratarlo
+    /// (derecho de desistimiento, solo como particular): la suscripción se
+    /// cancela en el momento, el espacio vuelve al plan Gratis y se te devuelve
+    /// lo pagado o, si pediste que empezara ya, los días que no hayas usado.
+    #[command(alias = "desistir")]
+    Withdraw(overview::WithdrawArgs),
 }
 
 pub async fn run(client: &ApiClient, args: EmailArgs, format: Format) -> Result<()> {
@@ -155,6 +162,9 @@ pub async fn run(client: &ApiClient, args: EmailArgs, format: Format) -> Result<
             suppressions::requests(client, project, &requests, format).await
         }
         Some(EmailCommand::Plan(plan)) => overview::plan(client, project, &plan, format).await,
+        Some(EmailCommand::Withdraw(withdraw)) => {
+            overview::withdraw(client, project, &withdraw, format).await
+        }
     }
 }
 
@@ -230,6 +240,14 @@ mod tests {
         assert!(matches!(
             email(&["received", "attachment", "emr_1", "0", "-o", "foto.png"]).command,
             Some(EmailCommand::Received(_))
+        ));
+    }
+
+    #[test]
+    fn it_should_read_a_correo_withdrawal_in_spanish() {
+        assert!(matches!(
+            email(&["desistir", "--confirm", "tienda"]).command,
+            Some(EmailCommand::Withdraw(_))
         ));
     }
 

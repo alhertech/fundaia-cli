@@ -48,6 +48,17 @@ fn workspace_email_of(workspace_id: &str) -> String {
     format!("/api/infra/workspaces/{}/email", encoded(workspace_id))
 }
 
+fn email_withdrawal_path(workspace_id: &str) -> String {
+    format!("{}/withdrawal", workspace_email_of(workspace_id))
+}
+
+fn email_portal_path(workspace_id: &str, project_id: Option<&str>) -> String {
+    with_query(
+        format!("{}/portal", workspace_email_of(workspace_id)),
+        &[("project", project_id.map(encoded))],
+    )
+}
+
 fn email_messages_path(project_id: &str, filter: &EmailFilter<'_>) -> String {
     with_query(
         format!("{}/messages", email_of(project_id)),
@@ -86,21 +97,21 @@ impl ApiClient {
         self.get_answer(&workspace_email_of(workspace_id)).await
     }
 
-    pub async fn email_checkout(
-        &self,
-        workspace_id: &str,
-        plan: &str,
-    ) -> Result<Answer<EmailLink>> {
-        self.post_answer(
-            &format!("{}/checkout", workspace_email_of(workspace_id)),
-            &serde_json::json!({ "plan": plan }),
-        )
-        .await
+    pub async fn email_withdrawal_status(&self, workspace_id: &str) -> Result<WithdrawalStatus> {
+        self.get(&email_withdrawal_path(workspace_id)).await
     }
 
-    pub async fn email_portal(&self, workspace_id: &str) -> Result<Answer<EmailLink>> {
+    pub async fn email_withdraw(&self, workspace_id: &str) -> Result<Withdrawal> {
+        self.post_empty(&email_withdrawal_path(workspace_id)).await
+    }
+
+    pub async fn email_portal(
+        &self,
+        workspace_id: &str,
+        project_id: Option<&str>,
+    ) -> Result<Answer<EmailLink>> {
         self.post_answer(
-            &format!("{}/portal", workspace_email_of(workspace_id)),
+            &email_portal_path(workspace_id, project_id),
             &serde_json::json!({}),
         )
         .await
@@ -702,6 +713,22 @@ impl ApiClient {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn it_should_open_the_portal_back_to_the_project_correo_page() {
+        assert_eq!(
+            email_portal_path("wsp_1", Some("prj_1")),
+            "/api/infra/workspaces/wsp%5F1/email/portal?project=prj%5F1"
+        );
+    }
+
+    #[test]
+    fn it_should_open_the_portal_without_a_project_when_none_is_known() {
+        assert_eq!(
+            email_portal_path("wsp_1", None),
+            "/api/infra/workspaces/wsp%5F1/email/portal"
+        );
+    }
 
     #[test]
     fn it_should_ask_for_the_emails_of_one_status_before_another() {

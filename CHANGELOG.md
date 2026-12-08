@@ -18,6 +18,23 @@ esto, que es la razón de que exista el archivo.
 
 ## Unreleased
 
+## v0.86.0 — 2026-12-08
+
+- **`fundaia email withdraw` (o `desistir`) desiste del contrato de Correo** en los 14 días siguientes a
+  contratarlo, como `fundaia workspace withdraw` lo hace con el plan de la plataforma: sin `--confirm` con el
+  slug o el nombre del espacio, solo dice qué pasaría y hasta cuándo; con él, la suscripción de Correo se
+  cancela en el momento, el espacio vuelve al plan Gratis de Correo y se devuelve lo pagado o, si se pidió
+  empezar ya, la cuota de los días sin usar. El espacio sale del proyecto o de `--workspace`. Solo para quien
+  contrató como particular y solo un administrador del espacio.
+
+## v0.85.0 — 2026-12-08
+
+- **`fundaia email plan --checkout` da la página de Correo en la web**, sin nombre de plan: un plan de Correo
+  se contrata como el de la plataforma, marcando en la web las casillas del contrato antes de pagar en
+  Stripe, y desde el terminal no hay casillas. Antes pedía `--checkout pro|escala` y abría el pago sin
+  ellas. Con suscripción, o si la instancia aún no vende Correo, lo dice y no imprime nada. `--portal`
+  vuelve a la página de Correo del proyecto al salir de Stripe.
+
 ## v0.84.0 — 2026-12-08
 
 - **Binarios para Mac.** Cada versión trae ya compilado `fundaia` para Mac con Apple Silicon y con

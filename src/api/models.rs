@@ -1319,6 +1319,8 @@ pub struct MembersPage {
 pub struct Withdrawal {
     pub id: String,
     pub subscription_id: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub product: Option<String>,
     pub plan_key: String,
     pub requested_at: String,
     pub refunded_cents: u64,
