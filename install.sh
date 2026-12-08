@@ -34,7 +34,7 @@ target_triple() {
   arch="$(uname -m)"
 
   case "$os" in
-    Darwin) die "there is no prebuilt binary for macOS — install it with: cargo install $CRATE" ;;
+    Darwin) os_part="apple-darwin" ;;
     Linux)  os_part="unknown-linux-gnu" ;;
     *) die "there is no prebuilt binary for $os — try: cargo install $CRATE" ;;
   esac
@@ -73,7 +73,7 @@ trap 'rm -rf "$WORK"' EXIT INT TERM
 
 say "descargando…"
 curl -fsSL "$BASE/$ARCHIVE" -o "$WORK/$ARCHIVE" \
-  || die "could not download $ARCHIVE — check the release has an asset for $TARGET"
+  || die "could not download $ARCHIVE — the release has no binary for $TARGET; try: cargo install $CRATE"
 
 # ---------------------------------------------------------------- checksum
 

@@ -15,10 +15,11 @@ covers installing, scripting, updating and working on the crate.
 cargo install fundaia-cli
 ```
 
-The package is `fundaia-cli` on crates.io; the command it installs is `fundaia`. On Linux, each
-`cli-v*` release of [alhertech/fundaia-cli](https://github.com/alhertech/fundaia-cli) also carries
-prebuilt binaries for `x86_64-unknown-linux-gnu` and `aarch64-unknown-linux-gnu`, with their
-`sha256`, which `install.sh` downloads and checks:
+The package is `fundaia-cli` on crates.io; the command it installs is `fundaia`. Each `cli-v*`
+release of [alhertech/fundaia-cli](https://github.com/alhertech/fundaia-cli) also carries prebuilt
+binaries for Linux (`x86_64-unknown-linux-gnu`, `aarch64-unknown-linux-gnu`) and macOS
+(`aarch64-apple-darwin`, `x86_64-apple-darwin`), each with its `sha256`, which `install.sh`
+downloads and checks:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/alhertech/fundaia-cli/main/install.sh | sh
@@ -162,11 +163,12 @@ The code lives in the platform's repository; `alhertech/fundaia-cli` is its publ
 per release and no other history. The Beelink's `orchestrator-cli.timer` notices a head of `main`
 whose version has no `cli-v<version>` tag in the public copy, checks it and builds the two Linux
 binaries with their checksums (x86_64 natively, arm64 with `cargo zigbuild`), commits `cli/` to the
-public copy and publishes the GitHub release there, which creates the tag. There are no macOS
-binaries: on a Mac, `cargo install fundaia-cli`.
+public copy and publishes the GitHub release there, which creates the tag.
 
-The release starts the public repository's only workflow, `.github/workflows/publish.yml`, which
-publishes the crate on crates.io with [Trusted Publishing](https://crates.io/docs/trusted-publishing):
+The release starts the public repository's only workflow, `.github/workflows/publish.yml`. It builds
+the two macOS binaries on GitHub's own Macs (Apple Silicon and Intel, each tested on its own
+architecture), adds them with their `sha256` to the release, and then publishes the crate on
+crates.io with [Trusted Publishing](https://crates.io/docs/trusted-publishing):
 GitHub vouches for the workflow, crates.io answers with a token that lasts 30 minutes and is revoked
 when the job ends, and no crates.io token is kept anywhere. A version already on crates.io is skipped,
 so a release can be repeated safely. `.github/` is maintained by hand in the public repository (its

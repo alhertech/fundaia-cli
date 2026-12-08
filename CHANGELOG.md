@@ -18,6 +18,13 @@ esto, que es la razón de que exista el archivo.
 
 ## Unreleased
 
+## v0.84.0 — 2026-12-08
+
+- **Binarios para Mac.** Cada versión trae ya compilado `fundaia` para Mac con Apple Silicon y con
+  Intel, con su `sha256`, compilado y probado en un Mac de cada tipo. Un Mac se actualiza solo, como
+  Linux, sin Rust ni `cargo`; `install.sh` también instala en un Mac:
+  `curl -fsSL https://raw.githubusercontent.com/alhertech/fundaia-cli/main/install.sh | sh`.
+
 ## v0.83.1 — 2026-12-07
 
 - **`pin-project-lite` pasa a la 0.2.19.** La 0.2.17 que llevaba `Cargo.lock` está retirada de
