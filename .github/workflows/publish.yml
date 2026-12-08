@@ -141,6 +141,9 @@ jobs:
             echo "::error::the binary is for ${architecture}, not ${TARGET}"
             exit 1
           fi
+          # Apple's linker seals an arm64 binary and leaves an x86_64 one unsigned: both get the same
+          # ad-hoc seal, which macOS checks on every launch.
+          codesign --force --sign - "${binary}"
           codesign --verify --strict "${binary}"
           answered="$("${binary}" --version)"
           if [[ "${answered}" != "fundaia ${TAG#cli-v}" ]]; then
