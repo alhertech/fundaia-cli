@@ -1,30 +1,228 @@
-# Puts a release of the command line on crates.io with Trusted Publishing: no token is stored
-# anywhere. GitHub signs a short-lived identity for this workflow, crates.io trades it for a token
-# that lasts 30 minutes, and the auth action revokes it when the job ends.
+# Finishes a release of the command line. The Beelink publishes it with the two Linux binaries; this
+# workflow builds the two macOS binaries on GitHub's own Macs (free on a public repository), adds them
+# with their sha256 to the same release, and only then puts the crate on crates.io, so a terminal that
+# learns of a version from crates.io always finds a binary for its machine.
+#
+# crates.io is reached with Trusted Publishing: no token is stored anywhere. GitHub signs a short-lived
+# identity for the last job, crates.io trades it for a token that lasts 30 minutes, and the auth action
+# revokes it when the job ends.
+#
+# The jobs that compile hold only `contents: read`; the one that writes to the release compiles nothing
+# and checks every archive against its sha256 before uploading it. A file already in the release is
+# never replaced: a binary people may have installed does not change under them.
+#
+# `workflow_dispatch` adds the macOS binaries to a release published before this workflow existed; it
+# never reaches crates.io, whose environment only deploys from `cli-v*` tags.
 #
 # The source of this file is deploy/cli/github/ in alhertech/fundaia-apps. In alhertech/fundaia-cli
 # it is changed only by an owner: the app that copies cli/ there has no `workflows` permission and
 # deploy/cli/copy.sh keeps .github/ as it finds it.
-name: Publish on crates.io
+name: Publish a release
 
 on:
   release:
     types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release to complete with the macOS binaries (cli-v<version>)
+        required: true
+        type: string
 
 permissions: {}
 
 concurrency:
-  group: crates-io-${{ github.event.release.tag_name }}
+  group: release-${{ github.event.release.tag_name || inputs.tag }}
   cancel-in-progress: false
 
 jobs:
-  publish:
-    name: Publish the crate
-    # Only the releases the Beelink publishes, through the company's GitHub App, reach crates.io.
+  release:
+    name: Check the release
+    # Only the releases the Beelink publishes, through the company's GitHub App.
     if: >-
-      startsWith(github.event.release.tag_name, 'cli-v') &&
-      !github.event.release.prerelease &&
-      github.event.release.author.login == 'fundaia-by-alher-tech[bot]'
+      github.event_name == 'workflow_dispatch' || (
+        startsWith(github.event.release.tag_name, 'cli-v') &&
+        !github.event.release.prerelease &&
+        github.event.release.author.login == 'fundaia-by-alher-tech[bot]'
+      )
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read # read the release as GitHub holds it, not as the event described it
+    outputs:
+      tag: ${{ steps.release.outputs.tag }}
+    env:
+      TAG: ${{ github.event.release.tag_name || inputs.tag }}
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Check the tag names a published release of the company's GitHub App
+        id: release
+        run: |
+          set -euo pipefail
+          if [[ ! "${TAG}" =~ ^cli-v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::${TAG} is not a cli-v<major>.<minor>.<patch> tag"
+            exit 1
+          fi
+          release="$(gh api "repos/${GH_REPO}/releases/tags/${TAG}")"
+          author="$(jq -r '.author.login' <<<"${release}")"
+          if [[ "${author}" != 'fundaia-by-alher-tech[bot]' ]]; then
+            echo "::error::${TAG} was published by ${author}, not by fundaia-by-alher-tech[bot]"
+            exit 1
+          fi
+          if [[ "$(jq -r '.draft or .prerelease' <<<"${release}")" != 'false' ]]; then
+            echo "::error::${TAG} is a draft or a pre-release"
+            exit 1
+          fi
+          echo "tag=${TAG}" >>"${GITHUB_OUTPUT}"
+
+  macos:
+    name: Build for ${{ matrix.target }}
+    needs: release
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - target: aarch64-apple-darwin
+            runner: macos-15
+          - target: x86_64-apple-darwin
+            runner: macos-15-intel
+    # Each binary is built, tested and run on a Mac of its own architecture.
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    permissions:
+      contents: read # check out the tagged commit
+    env:
+      TAG: ${{ needs.release.outputs.tag }}
+      TARGET: ${{ matrix.target }}
+      RUSTUP_TOOLCHAIN: 1.94.1
+      CARGO_TERM_COLOR: never
+      CARGO_INCREMENTAL: 0
+      COPYFILE_DISABLE: 1
+      SIZE_BUDGET_BYTES: 8388608
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: refs/tags/${{ needs.release.outputs.tag }}
+          persist-credentials: false
+
+      - name: Install the toolchain
+        run: rustup toolchain install "${RUSTUP_TOOLCHAIN}" --profile minimal --target "${TARGET}"
+
+      - name: Check the tag and the manifest agree
+        run: |
+          set -euo pipefail
+          version="$(cargo metadata --no-deps --format-version 1 --locked | jq -r '.packages[0].version')"
+          if [[ "${TAG}" != "cli-v${version}" ]]; then
+            echo "::error::${TAG} does not match ${version} in Cargo.toml"
+            exit 1
+          fi
+
+      - name: Test
+        run: cargo test --locked --target "${TARGET}"
+
+      - name: Build
+        run: cargo build --release --locked --target "${TARGET}"
+
+      - name: Check the binary
+        run: |
+          set -euo pipefail
+          binary="target/${TARGET}/release/fundaia"
+          size="$(stat -f%z "${binary}")"
+          echo "release binary: $((size / 1024)) KiB"
+          if ((size > SIZE_BUDGET_BYTES)); then
+            echo "::error::the binary weighs $((size / 1024)) KiB, over the 8 MiB budget"
+            exit 1
+          fi
+          expected="${TARGET%%-*}"
+          [[ "${expected}" == aarch64 ]] && expected=arm64
+          architecture="$(lipo -archs "${binary}")"
+          if [[ "${architecture}" != "${expected}" ]]; then
+            echo "::error::the binary is for ${architecture}, not ${TARGET}"
+            exit 1
+          fi
+          codesign --verify --strict "${binary}"
+          answered="$("${binary}" --version)"
+          if [[ "${answered}" != "fundaia ${TAG#cli-v}" ]]; then
+            echo "::error::the binary answers «${answered}», not «fundaia ${TAG#cli-v}»"
+            exit 1
+          fi
+
+      - name: Pack the binary and its sha256
+        run: |
+          set -euo pipefail
+          archive="fundaia-${TAG}-${TARGET}.tar.gz"
+          mkdir dist
+          tar --no-mac-metadata -czf "dist/${archive}" -C "target/${TARGET}/release" fundaia
+          if [[ "$(tar -tzf "dist/${archive}")" != 'fundaia' ]]; then
+            echo "::error::${archive} holds something besides fundaia"
+            exit 1
+          fi
+          (cd dist && shasum -a 256 "${archive}" >"${archive}.sha256")
+          cat "dist/${archive}.sha256"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: fundaia-${{ matrix.target }}
+          path: dist/
+          if-no-files-found: error
+          retention-days: 1
+
+  upload:
+    name: Add the macOS binaries to the release
+    needs: [release, macos]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write # upload the four files to the release; this job compiles nothing
+    env:
+      TAG: ${{ needs.release.outputs.tag }}
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: fundaia-*-apple-darwin
+          path: dist
+          merge-multiple: true
+
+      - name: Check every archive against its sha256 and add what the release lacks
+        working-directory: dist
+        run: |
+          set -euo pipefail
+          files=()
+          for target in aarch64-apple-darwin x86_64-apple-darwin; do
+            archive="fundaia-${TAG}-${target}.tar.gz"
+            sha256sum --check --strict "${archive}.sha256"
+            files+=("${archive}" "${archive}.sha256")
+          done
+          if [[ "$(find . -type f | wc -l)" -ne "${#files[@]}" ]]; then
+            echo "::error::the build left files nobody asked for"
+            exit 1
+          fi
+          present="$(gh release view "${TAG}" --json assets --jq '.assets[].name')"
+          for ((i = 0; i < ${#files[@]}; i += 2)); do
+            archive="${files[i]}"
+            digest="${files[i + 1]}"
+            has_archive="$(grep -cxF "${archive}" <<<"${present}" || true)"
+            has_digest="$(grep -cxF "${digest}" <<<"${present}" || true)"
+            if [[ "${has_archive}" == 1 && "${has_digest}" == 1 ]]; then
+              echo "${archive} is already in ${TAG}: kept as it is"
+              continue
+            fi
+            if [[ "${has_archive}${has_digest}" != 00 ]]; then
+              echo "::error::${TAG} holds only half of ${archive} and its sha256: an owner deletes it and re-runs"
+              exit 1
+            fi
+            gh release upload "${TAG}" "${archive}"
+            gh release upload "${TAG}" "${digest}"
+            echo "${archive} added to ${TAG}"
+          done
+
+  crates-io:
+    name: Publish the crate
+    needs: [release, upload]
+    if: github.event_name == 'release'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     environment: crates-io
@@ -32,13 +230,13 @@ jobs:
       contents: read # check out the tagged commit
       id-token: write # the identity crates.io trades for a 30-minute token (Trusted Publishing)
     env:
-      TAG: ${{ github.event.release.tag_name }}
+      TAG: ${{ needs.release.outputs.tag }}
       RUSTUP_TOOLCHAIN: 1.94.1
       CARGO_TERM_COLOR: never
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: refs/tags/${{ github.event.release.tag_name }}
+          ref: refs/tags/${{ needs.release.outputs.tag }}
           persist-credentials: false
 
       - name: Install the toolchain
