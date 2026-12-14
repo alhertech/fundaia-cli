@@ -252,12 +252,12 @@ mod tests {
 
     const BILLING: &str = r#"{
         "workspaceId": "wsp_1", "standing": "warning", "subscribed": true, "governed": true,
-        "plan": { "key": "hobby", "name": "Hobby", "monthlyCents": 1000, "includedCents": 1000,
+        "plan": { "key": "hobby", "name": "Hobby", "monthlyCents": 500, "includedCents": 500,
                   "memoryMbPerService": 2048, "cpusPerService": 2, "replicasPerService": 2,
                   "volumeMbCeiling": 20480, "selfServe": true, "customPlanId": null },
         "periodStart": "2026-10-31T23:00:00.000Z", "periodEnd": "2026-11-30T23:00:00.000Z",
-        "accruedMicros": 14200000, "accruedCents": 1420, "includedCents": 1000, "monthlyCents": 1000,
-        "overageCents": 420, "hardLimitCents": null, "warningPercent": 100,
+        "accruedMicros": 14200000, "accruedCents": 1420, "includedCents": 500, "monthlyCents": 500,
+        "overageCents": 920, "hardLimitCents": null, "warningPercent": 100,
         "offeredCustomPlan": { "key": "custom", "name": "Clínica", "monthlyCents": 4500, "includedCents": 4500,
                   "memoryMbPerService": 4096, "cpusPerService": 4, "replicasPerService": 3,
                   "volumeMbCeiling": 102400, "selfServe": false, "customPlanId": "cpl_1" },
@@ -296,7 +296,7 @@ mod tests {
 
     #[test]
     fn it_should_name_the_plan_with_its_fee_and_included_usage() {
-        assert_eq!(line("plan"), "Hobby, 10 €/mes con 10 € de uso incluido");
+        assert_eq!(line("plan"), "Hobby, 5 €/mes con 5 € de uso incluido");
     }
 
     #[test]
@@ -311,7 +311,7 @@ mod tests {
 
     #[test]
     fn it_should_show_the_overage_the_server_counted() {
-        assert_eq!(line("exceso"), "4,20 €");
+        assert_eq!(line("exceso"), "9,20 €");
     }
 
     #[test]

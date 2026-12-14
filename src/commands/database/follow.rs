@@ -147,7 +147,7 @@ impl PhaseView {
             .map_or(Duration::ZERO, |(_, since)| since.elapsed());
 
         let line = format!(
-            "  {} {}: lleva {}, quedan {}",
+            "  {} {}, lleva {}, quedan {}",
             theme::PENDING.style(theme::accent()),
             sanitise::plain(&phase.label),
             format_millis(self.began.elapsed().as_millis() as i64),

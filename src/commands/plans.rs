@@ -308,10 +308,10 @@ mod tests {
 
     const CATALOGUE: &str = r#"{
         "plans": [
-            { "key": "hobby", "name": "Hobby", "monthlyCents": 1000, "includedCents": 1000,
+            { "key": "hobby", "name": "Hobby", "monthlyCents": 500, "includedCents": 500,
               "memoryMbPerService": 2048, "cpusPerService": 2, "replicasPerService": 2,
               "volumeMbCeiling": 20480, "selfServe": true, "customPlanId": null },
-            { "key": "pro", "name": "Pro", "monthlyCents": 3000, "includedCents": 3000,
+            { "key": "pro", "name": "Pro", "monthlyCents": 2000, "includedCents": 2000,
               "memoryMbPerService": 6144, "cpusPerService": 6, "replicasPerService": 4,
               "volumeMbCeiling": 153600, "selfServe": true, "customPlanId": null }
         ],
@@ -338,7 +338,7 @@ mod tests {
 
     #[test]
     fn it_should_show_hobby_with_its_fee_usage_and_limits() {
-        assert_eq!(row_of("Hobby"), "Hobby 10 € 10 € 2 GB 2 2 20 GB");
+        assert_eq!(row_of("Hobby"), "Hobby 5 € 5 € 2 GB 2 2 20 GB");
     }
 
     #[test]

@@ -591,13 +591,13 @@ pub fn pressure_lines(plan: &RebalancePlan) -> Vec<String> {
         .map(|server| {
             if server.before == server.after {
                 format!(
-                    "{}: {} % de memoria",
+                    "{}, {} % de memoria",
                     sanitise::plain(&server.name),
                     server.before
                 )
             } else {
                 format!(
-                    "{}: {} % {} {} % de memoria",
+                    "{}, {} % {} {} % de memoria",
                     sanitise::plain(&server.name),
                     server.before,
                     theme::ARROW,
@@ -907,7 +907,7 @@ mod tests {
 
         assert_eq!(
             pressure_lines(&plan),
-            vec![format!("principal: 80 % {} 55 % de memoria", theme::ARROW)]
+            vec![format!("principal, 80 % {} 55 % de memoria", theme::ARROW)]
         );
     }
 

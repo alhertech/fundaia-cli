@@ -99,7 +99,7 @@ pub async fn updates(
     if let Some(running) = &updates.running {
         println!();
         println!(
-            "  {} En curso: {} (`fundaia database show {}`)",
+            "  {} {} (en curso, `fundaia database show {}`)",
             "●".style(theme::accent()),
             running_phase_label(running),
             running.id,
@@ -318,7 +318,7 @@ fn print_without_pooler(project: &str, service: &str, updates: &DatabaseUpdates)
         .filter(|migration| migration.status.in_flight())
     {
         Some(migration) => println!(
-            "  {} En curso: {} (`fundaia database show {}`)",
+            "  {} {} (en curso, `fundaia database show {}`)",
             "●".style(theme::accent()),
             running_phase_label(migration),
             migration.id,

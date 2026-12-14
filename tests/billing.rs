@@ -9,10 +9,10 @@ const WORKSPACES: &str = r#"{ "workspaces": [
 
 const CATALOGUE: &str = r#"{
     "plans": [
-        { "key": "hobby", "name": "Hobby", "monthlyCents": 1000, "includedCents": 1000,
+        { "key": "hobby", "name": "Hobby", "monthlyCents": 500, "includedCents": 500,
           "memoryMbPerService": 2048, "cpusPerService": 2, "replicasPerService": 2,
           "volumeMbCeiling": 20480, "selfServe": true, "customPlanId": null },
-        { "key": "pro", "name": "Pro", "monthlyCents": 3000, "includedCents": 3000,
+        { "key": "pro", "name": "Pro", "monthlyCents": 2000, "includedCents": 2000,
           "memoryMbPerService": 6144, "cpusPerService": 6, "replicasPerService": 4,
           "volumeMbCeiling": 153600, "selfServe": true, "customPlanId": null }
     ],
@@ -23,12 +23,12 @@ const CATALOGUE: &str = r#"{
 
 const BILLING: &str = r#"{
     "workspaceId": "wsp_1", "standing": "active", "subscribed": true, "governed": true,
-    "plan": { "key": "hobby", "name": "Hobby", "monthlyCents": 1000, "includedCents": 1000,
+    "plan": { "key": "hobby", "name": "Hobby", "monthlyCents": 500, "includedCents": 500,
               "memoryMbPerService": 2048, "cpusPerService": 2, "replicasPerService": 2,
               "volumeMbCeiling": 20480, "selfServe": true, "customPlanId": null },
     "periodStart": "2026-10-31T23:00:00.000Z", "periodEnd": "2026-11-30T23:00:00.000Z",
-    "accruedMicros": 14200000, "accruedCents": 1420, "includedCents": 1000, "monthlyCents": 1000,
-    "overageCents": 420, "hardLimitCents": null, "warningPercent": null, "offeredCustomPlan": null,
+    "accruedMicros": 14200000, "accruedCents": 1420, "includedCents": 500, "monthlyCents": 500,
+    "overageCents": 920, "hardLimitCents": null, "warningPercent": null, "offeredCustomPlan": null,
     "services": [
         { "serviceEnvironmentId": "sen_1", "serviceName": "api", "costMicros": 9100000,
           "memoryMibSeconds": 1327104000, "cpuMillis": 90000000, "volumeMibSeconds": 0,
@@ -269,7 +269,7 @@ fn it_should_hand_over_the_catalogue_as_the_server_sent_it_in_json() {
 fn it_should_show_the_overage_of_the_period() {
     let instance = billing_instance();
     let stdout = stdout_of(&instance.run(&["workspace", "billing"]));
-    assert!(stdout.contains("4,20 €"));
+    assert!(stdout.contains("9,20 €"));
 }
 
 #[test]
@@ -291,7 +291,7 @@ fn it_should_hand_over_the_billing_as_the_server_sent_it_in_json() {
     let instance = billing_instance();
     assert_eq!(
         json_of(&instance.run(&["--json", "workspace", "billing"]))["overageCents"],
-        420
+        920
     );
 }
 
