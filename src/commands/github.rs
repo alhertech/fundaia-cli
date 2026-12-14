@@ -30,7 +30,7 @@ fn app_sentence(status: &GithubAppStatus) -> String {
         "Falta instalar la GitHub App de Fundaia en @{login} para desplegar tus repositorios"
     );
     match status.install_url.as_deref() {
-        Some(url) => format!("{missing}: abre {}", sanitise::plain(url)),
+        Some(url) => format!("{missing}. Instálala desde {}", sanitise::plain(url)),
         None => format!("{missing}."),
     }
 }
@@ -40,14 +40,14 @@ pub fn install_step(installation: &GithubAppInstallation) -> String {
     let url = sanitise::plain(&installation.install_url);
     let step = if installation.yours {
         format!(
-            "instala la GitHub App de Fundaia en tu cuenta @{account} para que pueda leer el repositorio: {url}"
+            "Instala la GitHub App de Fundaia en tu cuenta @{account} desde {url} para que pueda leer el repositorio"
         )
     } else {
         format!(
-            "quien administre @{account} en GitHub tiene que instalar la GitHub App de Fundaia: {url}"
+            "Quien administre @{account} en GitHub tiene que instalar la GitHub App de Fundaia desde {url}"
         )
     };
-    format!("Falta un paso: {step}. El despliegue se reintentará solo en cuanto esté instalada.")
+    format!("Falta un paso. {step}. El despliegue se reintentará solo en cuanto esté instalada.")
 }
 
 #[cfg(test)]
@@ -108,7 +108,7 @@ mod tests {
     fn it_should_point_at_the_install_page_when_the_github_app_is_missing() {
         assert_eq!(
             app_sentence(&status(true, Some("ana-ejemplo"), false, Some(INSTALL_PAGE))),
-            format!("Falta instalar la GitHub App de Fundaia en @ana-ejemplo para desplegar tus repositorios: abre {INSTALL_PAGE}")
+            format!("Falta instalar la GitHub App de Fundaia en @ana-ejemplo para desplegar tus repositorios. Instálala desde {INSTALL_PAGE}")
         );
     }
 
@@ -129,7 +129,7 @@ mod tests {
     fn it_should_ask_you_to_install_the_github_app_on_your_own_account() {
         assert_eq!(
             install_step(&installation("ana-ejemplo", true)),
-            format!("Falta un paso: instala la GitHub App de Fundaia en tu cuenta @ana-ejemplo para que pueda leer el repositorio: {INSTALL_PAGE}. El despliegue se reintentará solo en cuanto esté instalada.")
+            format!("Falta un paso. Instala la GitHub App de Fundaia en tu cuenta @ana-ejemplo desde {INSTALL_PAGE} para que pueda leer el repositorio. El despliegue se reintentará solo en cuanto esté instalada.")
         );
     }
 
@@ -137,7 +137,7 @@ mod tests {
     fn it_should_ask_the_admin_of_another_account_to_install_the_github_app() {
         assert_eq!(
             install_step(&installation("tienda-ejemplo", false)),
-            format!("Falta un paso: quien administre @tienda-ejemplo en GitHub tiene que instalar la GitHub App de Fundaia: {INSTALL_PAGE}. El despliegue se reintentará solo en cuanto esté instalada.")
+            format!("Falta un paso. Quien administre @tienda-ejemplo en GitHub tiene que instalar la GitHub App de Fundaia desde {INSTALL_PAGE}. El despliegue se reintentará solo en cuanto esté instalada.")
         );
     }
 

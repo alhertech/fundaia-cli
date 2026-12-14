@@ -29,7 +29,7 @@ pub async fn run(
 
     let Some((program, arguments)) = command.split_first() else {
         return Err(exit::Refused::invalid(
-            "di qué ejecutar después de `--`: fundaia run tienda web -- npm run dev",
+            "di qué ejecutar después de `--`, por ejemplo fundaia run tienda web -- npm run dev",
         )
         .into());
     };
@@ -84,7 +84,7 @@ fn finish(outcome: std::io::Result<i32>) -> Result<()> {
             );
             Err(ChildExit(127).into())
         }
-        Err(error) => Err(exit::Refused::invalid(format!("no se pudo arrancar: {error}")).into()),
+        Err(error) => Err(exit::Refused::invalid(format!("no se pudo arrancar ({error})")).into()),
     }
 }
 
@@ -176,7 +176,7 @@ fn warn_withheld(withheld: &[WithheldVariable]) {
 }
 
 pub fn withheld_line(one: &WithheldVariable) -> String {
-    format!("{} no se entrega: {}", one.key, one.reason)
+    format!("{} no se entrega porque {}", one.key, one.reason)
 }
 
 fn print_variables(resolved: &ResolvedVariables, format: Format) -> Result<()> {
@@ -269,7 +269,7 @@ mod tests {
     fn it_should_say_why_a_variable_was_withheld() {
         assert_eq!(
             withheld_line(&resolved().withheld[0]),
-            "SIGNING_KEY no se entrega: está sellada"
+            "SIGNING_KEY no se entrega porque está sellada"
         );
     }
 

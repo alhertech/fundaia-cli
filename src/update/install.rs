@@ -127,11 +127,11 @@ impl SelfInstaller {
         meter.finished();
 
         let built =
-            built.context("no se ha podido ejecutar cargo — instálalo o actualiza a mano")?;
+            built.context("no se ha podido ejecutar cargo. Instálalo o actualiza a mano")?;
 
         if !built.status.success() {
             let complaint = String::from_utf8_lossy(&built.stderr);
-            bail!("cargo install ha fallado: {}", last_line(&complaint));
+            bail!("cargo install ha fallado ({})", last_line(&complaint));
         }
 
         progress.say("compilada e instalada");
@@ -261,7 +261,7 @@ fn verify(archive: &[u8], published: &str) -> Result<()> {
     let actual = digest_of(archive);
 
     if actual != expected {
-        bail!("el checksum no coincide: la descarga se descarta");
+        bail!("el checksum no coincide, así que la descarga se descarta");
     }
 
     Ok(())

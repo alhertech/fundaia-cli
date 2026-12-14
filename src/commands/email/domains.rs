@@ -30,12 +30,12 @@ enum DomainsCommand {
         #[arg(value_name = "DOMINIO")]
         name: String,
 
-        /// El subdominio por el que vuelven los rebotes: send si no dices otro.
+        /// El subdominio por el que vuelven los rebotes, que es send si no dices otro.
         #[arg(long = "return-path", value_name = "ETIQUETA")]
         return_path: Option<String>,
     },
 
-    /// Un dominio con cada registro DNS: su estado y su valor entero, listo
+    /// Un dominio con cada registro DNS, su estado y su valor entero, listo
     /// para copiar.
     Show {
         /// Su nombre o su id.
@@ -62,7 +62,7 @@ enum DomainsCommand {
     /// Cambia el seguimiento de aperturas y clics, el TLS o la recepción.
     Set(DomainSetArgs),
 
-    /// Borra un dominio: deja de poder enviar y recibir con él.
+    /// Borra un dominio, así que ya no se puede enviar ni recibir con él.
     Remove {
         /// Su nombre o su id.
         #[arg(value_name = "DOMINIO")]
@@ -149,13 +149,13 @@ fn purpose_word(purpose: &str) -> &str {
 
 fn record_lines(record: &EmailDnsRecord) -> Vec<String> {
     let mut heading = format!(
-        "{} {} · {}",
+        "{} {}, {}",
         sanitise::plain(record_state_word(&record.state)).style(status_style(&record.state)),
         sanitise::plain(purpose_word(&record.purpose)).style(theme::strong()),
         sanitise::plain(&record.kind)
     );
     if !record.required {
-        heading.push_str(&" · opcional".style(theme::muted()).to_string());
+        heading.push_str(&", opcional".style(theme::muted()).to_string());
     }
     let mut lines = vec![
         heading,
@@ -202,7 +202,7 @@ fn print_domain(domain: &EmailDomain) {
     if let Some(checked) = domain.checked_at.as_deref() {
         facts.push(format!("comprobado {}", time::when(checked)));
     }
-    println!("  {}", facts.join(" · ").style(theme::muted()));
+    println!("  {}", facts.join(", ").style(theme::muted()));
     for record in &domain.records {
         println!();
         for line in record_lines(record) {
@@ -220,7 +220,7 @@ fn print_domain(domain: &EmailDomain) {
 
 fn print_publication(publication: &DnsPublication) {
     if !publication.reachable {
-        hint("La instancia no gestiona la zona de este dominio: publica los registros a mano.");
+        hint("La instancia no gestiona la zona de este dominio, así que publica los registros a mano.");
         return;
     }
     for record in &publication.created {
@@ -269,7 +269,9 @@ pub async fn run(
                     Cell::plain(yes_no(domain.receiving)),
                 ]);
             }
-            table.print_or("  Ningún dominio todavía: fundaia email domains add <dominio>");
+            table.print_or(
+                "  Ningún dominio todavía. Añade uno con fundaia email domains add <dominio>",
+            );
             Ok(())
         }
         Some(DomainsCommand::Add { name, return_path }) => {
@@ -319,7 +321,7 @@ pub async fn run(
             let body = domain_change_body(&set);
             if body.as_object().is_none_or(Map::is_empty) {
                 return Err(Refused::invalid(
-                    "nada que cambiar: usa --open-tracking, --click-tracking, --tls o --receiving",
+                    "nada que cambiar. Usa --open-tracking, --click-tracking, --tls o --receiving",
                 )
                 .into());
             }
@@ -342,7 +344,7 @@ pub async fn run(
                 confirm.as_deref(),
                 &[&found.name, &found.id],
                 format!(
-                    "borrar `{}` impide enviar y recibir con él hasta añadirlo y verificarlo de nuevo: repite su nombre con --confirm {}",
+                    "borrar `{}` impide enviar y recibir con él hasta añadirlo y verificarlo de nuevo. Repite su nombre con --confirm {}",
                     found.name, found.name
                 ),
             )?;
@@ -407,7 +409,7 @@ mod tests {
     #[test]
     fn it_should_mark_an_optional_record() {
         let lines = theme::silenced(|| record_lines(&domain().records[1]));
-        assert_eq!(lines[0], "pendiente MX de rebotes · MX · opcional");
+        assert_eq!(lines[0], "pendiente MX de rebotes, MX, opcional");
     }
 
     #[test]

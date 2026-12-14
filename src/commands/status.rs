@@ -5,6 +5,7 @@ use serde_json::{Map, Value};
 use crate::api::client::{project_status_base, ApiClient, PLATFORM_STATUS_BASE};
 use crate::api::models::{StatusIncident, StatusMaintenance};
 use crate::output::Format;
+use crate::render::number;
 use crate::render::sanitise;
 use crate::render::table::{Cell, Table};
 use crate::render::theme;
@@ -160,7 +161,10 @@ fn impact_style(impact: &str) -> owo_colors::Style {
 }
 
 fn uptime_word(percent: Option<f64>) -> String {
-    percent.map_or_else(|| "sin datos".to_owned(), |value| format!("{value:.2} %"))
+    percent.map_or_else(
+        || "sin datos".to_owned(),
+        |value| format!("{} %", number::decimal(value, 2)),
+    )
 }
 
 fn affected_word(affected: &[String]) -> String {
@@ -174,7 +178,7 @@ fn affected_word(affected: &[String]) -> String {
 pub fn print_incident(incident: &StatusIncident) {
     let open = incident.state != "resolved";
     println!(
-        "  {} {}  {} · {}",
+        "  {} {}  {}, {}",
         if open { "●" } else { "○" }.style(if open {
             impact_style(&incident.impact)
         } else {
@@ -187,7 +191,7 @@ pub fn print_incident(incident: &StatusIncident) {
     println!(
         "    {}",
         format!(
-            "{} · {} · {}",
+            "{}, {}, {}",
             incident.id,
             time::when(&incident.created_at),
             affected_word(&incident.affected)
@@ -314,7 +318,7 @@ pub async fn remove_incident(
         return Ok(());
     }
     println!(
-        "  {} Borrado «{}» con toda su historia",
+        "  {} Borrado \"{}\" con toda su historia",
         theme::CHECK.style(theme::success()),
         sanitise::plain(&answer.body.removed.title)
     );
@@ -382,10 +386,10 @@ pub async fn schedule_maintenance(
     }
     let maintenance = &answer.body.maintenance;
     println!(
-        "  {} Mantenimiento {}: {} · {} → {}",
+        "  {} Mantenimiento \"{}\" {}, {} → {}",
         theme::CHECK.style(theme::success()),
-        phase_word(&maintenance.phase),
         sanitise::plain(&maintenance.title).style(theme::strong()),
+        phase_word(&maintenance.phase),
         time::when(&maintenance.starts_at),
         time::when(&maintenance.ends_at),
     );
@@ -412,7 +416,7 @@ pub async fn cancel_maintenance(
         "cancelado"
     };
     println!(
-        "  {} Mantenimiento {what}: {}",
+        "  {} Mantenimiento \"{}\" {what}",
         theme::CHECK.style(theme::success()),
         sanitise::plain(&answer.body.maintenance.title)
     );
@@ -429,7 +433,7 @@ pub async fn platform(client: &ApiClient, format: Format) -> Result<()> {
     let view = &answer.body;
     let level = view.level.as_deref().unwrap_or(&view.status);
     println!(
-        "  {} · {} en {} días",
+        "  {} ({} en {} días)",
         level_word(level).style(level_style(level)),
         uptime_word(view.uptime_percent),
         view.window_days.unwrap_or(90)

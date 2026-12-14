@@ -360,7 +360,7 @@ impl ApiClient {
         });
 
         let message = body.message.unwrap_or_else(|| match status {
-            StatusCode::UNAUTHORIZED => "not signed in — run `fundaia login`".to_owned(),
+            StatusCode::UNAUTHORIZED => "not signed in: run `fundaia login`".to_owned(),
             StatusCode::NOT_FOUND => "there is nothing there".to_owned(),
             _ => status
                 .canonical_reason()
@@ -483,7 +483,7 @@ fn one_named<T: Named>(
     match matched.count() {
         0 => Ok(found),
         others => Err(Refused::invalid(format!(
-            "`{reference}` matches {} {plural} — use the id",
+            "`{reference}` matches {} {plural}; use the id",
             others + 1
         ))
         .into()),
@@ -645,7 +645,7 @@ mod tests {
         let refused = one_named(spaces(), "equipo", "workspaces", String::new).unwrap_err();
         assert_eq!(
             refused.to_string(),
-            "`equipo` matches 2 workspaces — use the id"
+            "`equipo` matches 2 workspaces; use the id"
         );
     }
 
@@ -712,7 +712,7 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "performance budget — the pipeline runs it with --release"]
+    #[ignore = "performance budget: the pipeline runs it with --release"]
     fn it_should_parse_fifty_thousand_events_within_the_budget() {
         let event = "id: 4\nevent: infra\ndata: {\"sequence\":4,\"stream\":\"build\",\"level\":\"info\",\"message\":\"compiling something long enough to be a real line of build output\"}\n\n";
 

@@ -14,7 +14,7 @@ use crate::render::{sanitise, theme};
 pub fn pair_of(given: &str, what: &str) -> Result<(String, String)> {
     let Some((key, value)) = given.split_once('=') else {
         return Err(Refused::invalid(format!(
-            "`{given}` no es {what}: escríbelo como CLAVE=VALOR"
+            "`{given}` no es {what}. Escríbelo como CLAVE=VALOR"
         ))
         .into());
     };
@@ -83,9 +83,10 @@ pub fn one_named<T>(
     match matched.len() {
         0 => Err(Refused::not_found(format!("`{reference}` no es {what} de este proyecto")).into()),
         1 => Ok(matched.remove(0)),
-        many => Err(
-            Refused::invalid(format!("`{reference}` nombra a {many} a la vez: usa el id")).into(),
-        ),
+        many => Err(Refused::invalid(format!(
+            "`{reference}` nombra a {many} a la vez, así que usa el id"
+        ))
+        .into()),
     }
 }
 

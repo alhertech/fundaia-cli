@@ -81,7 +81,7 @@ pub async fn add(client: &ApiClient, request: AddRequest<'_>, format: Format) ->
     }
     let task = &answer.body.task;
     println!(
-        "  {} {} programada: {}",
+        "  {} {} programada ({})",
         theme::CHECK.style(theme::success()),
         sanitise::plain(&task.name).style(theme::strong()),
         next_word(task).style(theme::muted())
@@ -245,9 +245,12 @@ async fn find(
         .find(|task| task.id == wanted || task.name.eq_ignore_ascii_case(wanted))
         .ok_or_else(|| {
             exit::Refused::not_found(if known.is_empty() {
-                format!("No hay ninguna tarea `{wanted}`: este servicio no tiene tareas")
+                format!("No hay ninguna tarea `{wanted}`. Este servicio no tiene tareas")
             } else {
-                format!("No hay ninguna tarea `{wanted}`. Hay: {}", known.join(", "))
+                format!(
+                    "No hay ninguna tarea `{wanted}`. Las que hay son {}",
+                    known.join(", ")
+                )
             })
             .into()
         })
@@ -264,7 +267,7 @@ fn next_word(task: &ScheduledTask) -> String {
 
 fn last_run_cell(run: Option<&TaskRun>) -> Cell {
     match run {
-        None => Cell::styled("—", theme::muted()),
+        None => Cell::styled("nunca", theme::muted()),
         Some(run) => status_cell(run),
     }
 }
@@ -291,13 +294,13 @@ fn print_run(run: &TaskRun) {
     }
     let took = run
         .duration_millis
-        .map(time::format_millis)
+        .map(|millis| format!(", {}", time::format_millis(millis)))
         .unwrap_or_default();
     match run.status.as_str() {
-        "succeeded" => eprintln!("  {}", format!("bien · {took}").style(theme::muted())),
+        "succeeded" => eprintln!("  {}", format!("bien{took}").style(theme::muted())),
         "running" => eprintln!(
             "  {}",
-            "Sigue en marcha: `fundaia tasks runs` dirá cómo acaba.".style(theme::muted())
+            "Sigue en marcha, y `fundaia tasks runs` dirá cómo acaba.".style(theme::muted())
         ),
         _ => {
             let why = run
@@ -308,7 +311,7 @@ fn print_run(run: &TaskRun) {
             eprintln!(
                 "  {} {}",
                 theme::CROSS.style(theme::danger()),
-                format!("{} · {took}", sanitise::plain(&why)).style(theme::danger())
+                format!("{}{took}", sanitise::plain(&why)).style(theme::danger())
             );
         }
     }

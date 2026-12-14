@@ -1,6 +1,7 @@
 pub mod diff;
 pub mod logs;
 pub mod markdown;
+pub mod number;
 pub mod pipeline;
 pub mod progress;
 pub mod sanitise;

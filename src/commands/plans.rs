@@ -37,7 +37,7 @@ impl PlansArgs {
 #[derive(Subcommand)]
 enum PlansCommand {
     /// Los planes a medida que quien administra la instancia prepara para un
-    /// espacio concreto: verlos, crearlos, cambiarlos y archivarlos. Solo
+    /// espacio concreto, para verlos, crearlos, cambiarlos y archivarlos. Solo
     /// para quien administra la instancia.
     #[command(alias = "a-medida")]
     Custom {
@@ -83,7 +83,7 @@ fn print_catalogue(catalogue: &PlanCatalogue) {
         println!();
         println!(
             "  {}",
-            "Lo que pase del uso incluido se cobra por lo que se usa:".style(theme::muted())
+            "Lo que pase del uso incluido se cobra por lo que se usa.".style(theme::muted())
         );
         for (resource, price) in price_lines(prices) {
             println!("  {} {price}", resource.style(theme::muted()));
@@ -155,12 +155,12 @@ fn price_lines(prices: &UnitPrices) -> [(&'static str, String); 4] {
 fn availability(catalogue: &PlanCatalogue) -> (&'static str, owo_colors::Style) {
     if !catalogue.selling {
         (
-            "Esta instancia no cobra: no hay planes a la venta.",
+            "Esta instancia no cobra. No hay planes a la venta.",
             theme::muted(),
         )
     } else if !catalogue.seats_available {
         (
-            "Sin plazas por ahora: no se pueden contratar hasta que haya sitio en el servidor.",
+            "Sin plazas por ahora. No se pueden contratar hasta que haya sitio en el servidor.",
             theme::warning(),
         )
     } else {
@@ -205,7 +205,7 @@ pub fn limits_words(
         || "volúmenes sin límite".to_owned(),
         |megabytes| format!("volúmenes hasta {}", megabytes_words(Some(megabytes))),
     );
-    format!("por servicio: {memory}, {cpus} y {replicas} · {volumes}")
+    format!("{memory}, {cpus} y {replicas} por servicio; {volumes}")
 }
 
 pub fn micros_words(micros: i64) -> String {
@@ -276,7 +276,7 @@ impl FromStr for Cents {
 
     fn from_str(typed: &str) -> Result<Self, Self::Err> {
         let refusal = || {
-            format!("`{typed}` no es un importe en euros: escribe, por ejemplo, `45`, `45,50` o `45.50`")
+            format!("`{typed}` no es un importe en euros. Escribe, por ejemplo, `45`, `45,50` o `45.50`")
         };
         let text = typed.trim();
         let (whole, fraction) = match text.split_once([',', '.']) {

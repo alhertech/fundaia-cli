@@ -5,6 +5,7 @@ use crate::api::client::ApiClient;
 use crate::api::models::{AnalyticsEntry, AnalyticsPoint, ProjectAnalytics, ServiceAnalytics};
 use crate::commands::read::sparkline;
 use crate::output::Format;
+use crate::render::number;
 use crate::render::sanitise;
 use crate::render::table::{display_width, truncate, Cell, Table};
 use crate::render::theme;
@@ -67,26 +68,26 @@ async fn project(
 
 fn print_service(analytics: &ServiceAnalytics) {
     let environment = analytics.environment.as_ref().map_or(String::new(), |one| {
-        format!(" · {}", sanitise::plain(&one.name))
+        format!(", {}", sanitise::plain(&one.name))
     });
     println!();
     println!(
         "  {}{} {}",
         sanitise::plain(&analytics.service.name).style(theme::strong()),
         environment.style(theme::muted()),
-        format!("· {}", range_words(&analytics.range)).style(theme::muted()),
+        format!("({})", range_words(&analytics.range)).style(theme::muted()),
     );
     if !analytics.service.enabled {
         println!(
             "  {}",
-            "La analítica está apagada: fundaia settings <proyecto> <servicio> --analytics on"
+            "La analítica está apagada. Enciéndela con fundaia settings <proyecto> <servicio> --analytics on"
                 .style(theme::warning())
         );
     }
     if analytics.service.host.is_none() && analytics.totals.requests == 0 {
         println!(
             "  {}",
-            "Sin dirección pública no pasa nada por la pasarela: fundaia expose <proyecto> <servicio>"
+            "Sin dirección pública no pasa nada por la pasarela. Publícalo con fundaia expose <proyecto> <servicio>"
                 .style(theme::muted())
         );
     }
@@ -138,7 +139,7 @@ fn print_service(analytics: &ServiceAnalytics) {
     println!(
         "  {} {}",
         "Respuestas".style(theme::muted()),
-        statuses.join(" · ")
+        statuses.join(", ")
     );
     println!();
 }
@@ -148,15 +149,19 @@ fn print_project(name: &str, analytics: &ProjectAnalytics) {
     println!(
         "  {} {}",
         name.style(theme::strong()),
-        format!("· {}", range_words(&analytics.range)).style(theme::muted()),
+        format!("({})", range_words(&analytics.range)).style(theme::muted()),
     );
-    println!(
-        "  {} visitantes {} · {} páginas vistas {}",
+    let visitors = format!(
+        "{} visitantes {}",
         grouped(analytics.totals.visitors).style(theme::strong()),
         change_word(analytics.change.visitors),
+    );
+    let pageviews = format!(
+        "{} páginas vistas {}",
         grouped(analytics.totals.pageviews).style(theme::strong()),
         change_word(analytics.change.pageviews),
     );
+    println!("  {}, {}", visitors.trim_end(), pageviews.trim_end());
     print_series(&analytics.series);
     println!();
 
@@ -268,12 +273,12 @@ pub fn grouped(value: u64) -> String {
 }
 
 fn decimal_word(value: f64) -> String {
-    format!("{value:.1}").replace('.', ",")
+    number::decimal(value, 1)
 }
 
 pub fn change_word(change: Option<f64>) -> String {
     match change {
-        None => "—".style(theme::muted()).to_string(),
+        None => String::new(),
         Some(value) if value > 0.0 => format!("▲ {} %", decimal_word(value))
             .style(theme::success())
             .to_string(),
@@ -298,7 +303,7 @@ pub fn switch_of(value: &str) -> Result<bool, String> {
     match value.trim().to_lowercase().as_str() {
         "on" | "true" | "si" | "sí" | "yes" => Ok(true),
         "off" | "false" | "no" => Ok(false),
-        other => Err(format!("«{other}» no es on ni off")),
+        other => Err(format!("\"{other}\" no es on ni off")),
     }
 }
 

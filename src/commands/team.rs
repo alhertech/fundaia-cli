@@ -25,7 +25,7 @@ pub fn only_project(mut projects: Vec<Project>) -> Result<Project> {
         .map(|project| project.slug.as_str())
         .collect();
     Err(Refused::invalid(format!(
-        "di de qué proyecto con --project: {}",
+        "di de qué proyecto con --project, entre {}",
         names.join(", ")
     ))
     .into())
@@ -41,7 +41,7 @@ pub fn text_of(words: &[String]) -> Result<String> {
     };
     if text.trim().is_empty() {
         return Err(Refused::invalid(
-            "falta el texto: escríbelo detrás, o pasa - para leerlo de la entrada estándar",
+            "falta el texto. Escríbelo detrás, o pasa - para leerlo de la entrada estándar",
         )
         .into());
     }

@@ -10,7 +10,7 @@ use crate::render::theme;
 fn names(workspaces: &[AccountWorkspace]) -> String {
     workspaces
         .iter()
-        .map(|workspace| format!("«{}»", sanitise::plain(&workspace.name)))
+        .map(|workspace| format!("\"{}\"", sanitise::plain(&workspace.name)))
         .collect::<Vec<_>>()
         .join(", ")
 }
@@ -30,25 +30,25 @@ fn print_preview(preview: &AccountDeletionPreview, base: &str) {
     if let Some(refusal) = &preview.refusal {
         println!(
             "  {} {}",
-            "No se puede borrar:".style(theme::danger()),
+            "No se puede borrar.".style(theme::danger()),
             sanitise::plain(refusal)
         );
         println!();
         return;
     }
 
-    println!("  {}", "Borrar tu cuenta:".style(theme::strong()));
+    println!("  {}", "Borrar tu cuenta.".style(theme::strong()));
     println!(
         "  {} cierra todas tus sesiones y tus tokens y retira el acceso a GitHub",
         theme::ARROW.style(theme::muted())
     );
     println!(
-        "  {} lo que escribiste en el foro y en los chats queda firmado como «Cuenta eliminada»",
+        "  {} lo que escribiste en el foro y en los chats queda firmado como \"Cuenta eliminada\"",
         theme::ARROW.style(theme::muted())
     );
     if !preview.closing.is_empty() {
         println!(
-            "  {} cierra {}: sus servicios se paran y en 30 días se borran con sus copias",
+            "  {} cierra {}, así que sus servicios se paran y en 30 días se borran con sus copias",
             theme::ARROW.style(theme::muted()),
             names(&preview.closing).style(theme::warning())
         );
@@ -64,7 +64,7 @@ fn print_preview(preview: &AccountDeletionPreview, base: &str) {
     println!(
         "  {}",
         format!(
-            "Se hace desde el navegador, nunca con un token: abre {base}, menú de la cuenta › Cuenta › Borrar cuenta, y escribe {}.",
+            "Se hace desde el navegador, nunca con un token. Abre {base}, menú de la cuenta > Cuenta > Borrar cuenta, y escribe {}.",
             sanitise::plain(&preview.confirmation)
         )
         .style(theme::muted())
@@ -119,7 +119,7 @@ pub async fn clear_notices(client: &ApiClient, format: Format) -> Result<()> {
 
 fn where_notices_go(notices: &NotificationAddress) -> String {
     let Some(effective) = notices.effective.as_deref() else {
-        return "Los avisos no llegan a ningún correo: tu cuenta no tiene uno y no has puesto otro para avisos.".to_owned();
+        return "Los avisos no llegan a ningún correo porque tu cuenta no tiene uno y no has puesto otro para avisos.".to_owned();
     };
     let shown = sanitise::plain(effective);
     match (&notices.address, notices.account_email.as_deref()) {
@@ -138,7 +138,7 @@ fn where_cleared_notices_go(notices: &NotificationAddress) -> String {
             "Los avisos vuelven al correo de tu cuenta, {}.",
             sanitise::plain(effective)
         ),
-        None => "Los avisos vuelven al correo de tu cuenta, pero tu cuenta no tiene uno: no llegarán a ningún correo.".to_owned(),
+        None => "Los avisos vuelven al correo de tu cuenta, pero tu cuenta no tiene uno, así que no llegarán a ningún correo.".to_owned(),
     }
 }
 
@@ -158,7 +158,7 @@ mod tests {
                 name: "Equipo".to_owned(),
             },
         ];
-        assert_eq!(names(&workspaces), "«Mi espacio», «Equipo»");
+        assert_eq!(names(&workspaces), "\"Mi espacio\", \"Equipo\"");
     }
 
     fn notices(address: Option<&str>, account_email: Option<&str>) -> NotificationAddress {
@@ -211,7 +211,7 @@ mod tests {
     fn it_should_say_notices_reach_no_email_when_there_is_none() {
         assert_eq!(
             where_notices_go(&notices(None, None)),
-            "Los avisos no llegan a ningún correo: tu cuenta no tiene uno y no has puesto otro para avisos."
+            "Los avisos no llegan a ningún correo porque tu cuenta no tiene uno y no has puesto otro para avisos."
         );
     }
 
@@ -235,7 +235,7 @@ mod tests {
     fn it_should_warn_that_cleared_notices_reach_no_email_without_an_account_email() {
         assert_eq!(
             where_cleared_notices_go(&notices(None, None)),
-            "Los avisos vuelven al correo de tu cuenta, pero tu cuenta no tiene uno: no llegarán a ningún correo."
+            "Los avisos vuelven al correo de tu cuenta, pero tu cuenta no tiene uno, así que no llegarán a ningún correo."
         );
     }
 }

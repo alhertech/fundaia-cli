@@ -17,7 +17,7 @@ pub struct BillingArgs {
 
 #[derive(Subcommand)]
 enum BillingCommand {
-    /// Las facturas de un espacio: número, fecha, total, trato fiscal y si
+    /// Las facturas de un espacio, con su número, fecha, total, trato fiscal y si
     /// está vigente, sustituida o es una rectificativa.
     #[command(alias = "facturas")]
     Invoices(invoices::InvoicesArgs),
@@ -29,7 +29,7 @@ enum BillingCommand {
         command: invoices::InvoiceCommand,
     },
 
-    /// Los datos de facturación del espacio: a nombre de quién salen sus
+    /// Los datos de facturación del espacio, es decir, a nombre de quién salen sus
     /// facturas.
     ///
     /// `set` los cambia para las próximas; con `--replace`, también sustituye
@@ -37,7 +37,7 @@ enum BillingCommand {
     #[command(alias = "datos", args_conflicts_with_subcommands = true)]
     Details(details::DetailsArgs),
 
-    /// El registro de facturas de un año o un trimestre: totales por trato
+    /// El registro de facturas de un año o un trimestre, con los totales por trato
     /// fiscal, IVA, comisiones de Stripe y la entrega pendiente. Solo para
     /// quien administra la instancia.
     ///
@@ -48,7 +48,7 @@ enum BillingCommand {
 
 #[derive(Args)]
 struct WorkspaceChoice {
-    /// El espacio: su id, slug o nombre. Sin él, el primero.
+    /// El espacio, por su id, slug o nombre. Sin él, el primero.
     #[arg(long, value_name = "ESPACIO")]
     workspace: Option<String>,
 }

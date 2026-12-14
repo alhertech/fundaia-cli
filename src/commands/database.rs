@@ -65,14 +65,14 @@ pub async fn updates(
     let updates = &answer.body;
     println!();
     println!(
-        "  {} · PostgreSQL {}{}",
+        "  {}: PostgreSQL {}{}",
         sanitise::plain(&service.name).style(theme::strong()),
         version_of(&updates.current),
         updates
             .checked_at
             .as_deref()
             .map_or_else(String::new, |checked| format!(
-                " · comprobado {}",
+                ", comprobado {}",
                 when(checked)
             ))
             .style(theme::muted()),
@@ -99,7 +99,7 @@ pub async fn updates(
     if let Some(running) = &updates.running {
         println!();
         println!(
-            "  {} En curso: {} · `fundaia database show {}`",
+            "  {} En curso: {} (`fundaia database show {}`)",
             "●".style(theme::accent()),
             running_phase_label(running),
             running.id,
@@ -183,7 +183,7 @@ pub async fn pooler(
     if !format.is_json() {
         println!();
         println!(
-            "  {} {}: pooler delante de la base",
+            "  {} Poniendo el pooler delante de {}",
             theme::ARROW.style(theme::accent()),
             sanitise::plain(&service.name).style(theme::strong()),
         );
@@ -208,7 +208,7 @@ async fn await_upgrade(
             return Ok(());
         }
         println!(
-            "  {} {} · sigue con `fundaia database show {}`",
+            "  {} {}; sigue con `fundaia database show {}`",
             theme::CHECK.style(theme::success()),
             started.body.id,
             started.body.id,
@@ -247,7 +247,7 @@ pub async fn rollback(client: &ApiClient, upgrade_id: &str, format: Format) -> R
     let upgrade = &answer.body;
     println!();
     println!(
-        "  {} Volviendo a PostgreSQL {} · lo escrito desde la actualización se conserva",
+        "  {} Volviendo a PostgreSQL {}, lo escrito desde la actualización se conserva",
         "↶".style(theme::warning()),
         upgrade
             .from_version
@@ -274,12 +274,12 @@ fn choose(updates: &DatabaseUpdates, wanted: Wanted) -> Result<Option<&Offer>> {
             Some(offer) if offer.to_major == target => Ok(Some(offer)),
             None if target == updates.current.major => Ok(None),
             Some(offer) => Err(Refused::invalid(format!(
-                "PostgreSQL {target} no se ofrece: la mayor nueva es la {}",
+                "PostgreSQL {target} no se ofrece, porque la mayor nueva es la {}",
                 offer.to_major
             ))
             .into()),
             None => Err(Refused::invalid(format!(
-                "PostgreSQL {target} no se ofrece: no hay mayor nueva, la base está en la {}",
+                "PostgreSQL {target} no se ofrece, porque no hay mayor nueva y la base está en la {}",
                 updates.current.major
             ))
             .into()),
@@ -318,7 +318,7 @@ fn print_without_pooler(project: &str, service: &str, updates: &DatabaseUpdates)
         .filter(|migration| migration.status.in_flight())
     {
         Some(migration) => println!(
-            "  {} En curso: {} · `fundaia database show {}`",
+            "  {} En curso: {} (`fundaia database show {}`)",
             "●".style(theme::accent()),
             running_phase_label(migration),
             migration.id,
@@ -340,7 +340,7 @@ fn can_roll_back(upgrade: &Upgrade, now: i64) -> bool {
 
 fn rollback_offer(upgrade: &Upgrade) -> String {
     format!(
-        "Se puede volver a PostgreSQL {} hasta el {}: `fundaia database rollback {}`",
+        "Se puede volver a PostgreSQL {} hasta el {} con `fundaia database rollback {}`",
         upgrade
             .from_version
             .as_deref()
@@ -348,7 +348,7 @@ fn rollback_offer(upgrade: &Upgrade) -> String {
         upgrade
             .rollback_available_until
             .as_deref()
-            .map_or_else(|| "—".to_owned(), calendar_day),
+            .map_or_else(|| "final del plazo".to_owned(), calendar_day),
         upgrade.id,
     )
 }
@@ -359,8 +359,10 @@ fn upgrade_hint(project: &str, service: &str, updates: &DatabaseUpdates) -> Stri
         updates.offered(UpdateKind::Major),
         updates.offered(UpdateKind::Minor),
     ) {
-        (Some(_), Some(_)) => format!("Para actualizar: `{command} --major` o `{command} --minor`"),
-        _ => format!("Para actualizar: `{command}`"),
+        (Some(_), Some(_)) => {
+            format!("Para actualizar, usa `{command} --major` o `{command} --minor`")
+        }
+        _ => format!("Para actualizar, usa `{command}`"),
     }
 }
 
@@ -398,13 +400,13 @@ fn print_nothing_to_do(service: &Service, updates: &DatabaseUpdates) {
     println!();
     match updates.available.first() {
         None => println!(
-            "  {} {} está al día: PostgreSQL {}.",
+            "  {} {} está al día, con PostgreSQL {}.",
             theme::CHECK.style(theme::success()),
             sanitise::plain(&service.name).style(theme::strong()),
             version_of(&updates.current),
         ),
         Some(other) => println!(
-            "  {} No hay otra versión de ese tipo; sí la {} {}: `--{}`.",
+            "  {} No hay otra versión de ese tipo, pero sí la {} {}, con `--{}`.",
             theme::CHECK.style(theme::success()),
             kind_word(other.kind),
             sanitise::plain(&other.to_version),
@@ -417,7 +419,7 @@ fn print_nothing_to_do(service: &Service, updates: &DatabaseUpdates) {
 fn print_intro(service: &Service, updates: &DatabaseUpdates, offer: &Offer, wanted: Wanted) {
     println!();
     println!(
-        "  {} {}: PostgreSQL {} → {} · {}",
+        "  {} {}: PostgreSQL {} → {} ({})",
         theme::ARROW.style(theme::accent()),
         sanitise::plain(&service.name).style(theme::strong()),
         version_of(&updates.current),
@@ -449,7 +451,7 @@ fn picked_for_you(updates: &DatabaseUpdates, offer: &Offer) -> String {
         ),
         (UpdateKind::Major, None) => "Sin --minor ni --major va la mayor.".to_owned(),
         (UpdateKind::Minor, _) => {
-            "Sin --minor ni --major va la menor: no hay mayor nueva.".to_owned()
+            "Sin --minor ni --major va la menor, porque no hay mayor nueva.".to_owned()
         }
     }
 }
@@ -498,18 +500,18 @@ fn arrived_at(upgrade: &Upgrade) -> String {
 fn print_upgrade(upgrade: &Upgrade) {
     println!();
     println!(
-        "  {} {} · {} {} → {} · {}",
+        "  {} {}: {} {} → {} ({})",
         "●".style(status_style(upgrade.status)),
         status_word(upgrade.status).style(status_style(upgrade.status)),
         upgrade_kind_word(upgrade.kind),
         upgrade
             .from_version
             .as_deref()
-            .map_or_else(|| "—".to_owned(), sanitise::plain),
+            .map_or_else(|| "anterior".to_owned(), sanitise::plain),
         upgrade
             .to_version
             .as_deref()
-            .map_or_else(|| "—".to_owned(), sanitise::plain)
+            .map_or_else(|| "nueva".to_owned(), sanitise::plain)
             .style(theme::strong()),
         upgrade.id.as_str().style(theme::muted()),
     );
@@ -530,7 +532,7 @@ fn print_upgrade(upgrade: &Upgrade) {
         .finished_at
         .as_deref()
         .map_or_else(String::new, |finished| {
-            format!(" · duró {}", elapsed(&upgrade.started_at, Some(finished)))
+            format!(", duró {}", elapsed(&upgrade.started_at, Some(finished)))
         });
     println!(
         "  {}",
@@ -732,7 +734,7 @@ mod tests {
     fn it_should_name_both_flags_when_both_kinds_are_offered() {
         assert_eq!(
             upgrade_hint("tienda", "postgres", &both()),
-            "Para actualizar: `fundaia database upgrade tienda postgres --major` o `fundaia database upgrade tienda postgres --minor`"
+            "Para actualizar, usa `fundaia database upgrade tienda postgres --major` o `fundaia database upgrade tienda postgres --minor`"
         );
     }
 

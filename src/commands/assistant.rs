@@ -7,6 +7,7 @@ use crate::api::client::{ApiClient, AssistantEvent};
 use crate::api::models::{AssistantProposal, AssistantStep};
 use crate::exit::Refused;
 use crate::output::{self, Format};
+use crate::render::number;
 use crate::render::sanitise;
 use crate::render::table::{Cell, Table};
 use crate::render::theme;
@@ -85,7 +86,7 @@ pub fn step_line(step: &AssistantStep) -> Option<String> {
         "running" => return None,
         "done" | "confirmed" => ("✓", theme::success()),
         "proposed" => ("?", theme::warning()),
-        "dismissed" => ("–", theme::muted()),
+        "dismissed" => (theme::SKIP, theme::muted()),
         _ => ("✗", theme::danger()),
     };
     Some(format!(
@@ -107,9 +108,9 @@ pub fn euros(micros: i64) -> String {
     if micros <= 0 {
         "0 €".to_owned()
     } else if value < 0.01 {
-        format!("{value:.4} €").replace('.', ",")
+        format!("{} €", number::decimal(value, 4))
     } else {
-        format!("{value:.2} €").replace('.', ",")
+        format!("{} €", number::decimal(value, 2))
     }
 }
 
@@ -136,7 +137,7 @@ async fn conversation_for(client: &ApiClient, request: &AskRequest<'_>) -> Resul
         }
         (None, Some(_)) => {
             return Err(Refused::invalid(
-                "--service necesita --project: el servicio es de un proyecto",
+                "--service necesita --project, porque el servicio es de un proyecto",
             )
             .into())
         }
@@ -173,7 +174,7 @@ pub async fn ask(client: &ApiClient, request: AskRequest<'_>, format: Format) ->
         .filter(|text| !text.is_empty())
         .ok_or_else(|| {
             Refused::invalid(
-                "escribe la pregunta entre comillas: fundaia ask \"¿por qué falla api?\"",
+                "escribe la pregunta entre comillas, como en fundaia ask \"¿por qué falla api?\"",
             )
         })?;
     let conversation_id = conversation_for(client, &request).await?;
@@ -191,7 +192,7 @@ pub async fn ask(client: &ApiClient, request: AskRequest<'_>, format: Format) ->
             if !format.is_json() {
                 println!();
                 eprintln!(
-                    "\n  {} {}\n  Pendiente de confirmar: hazlo desde una terminal interactiva o en la web.",
+                    "\n  {} {}\n  Pendiente de confirmar. Hazlo desde una terminal interactiva o en la web.",
                     "¿".style(theme::warning()),
                     sanitise::plain(&proposal.description).style(theme::strong())
                 );
@@ -228,8 +229,8 @@ pub async fn ask(client: &ApiClient, request: AskRequest<'_>, format: Format) ->
         }
         eprintln!(
             "\n  {}\n  {}",
-            footer.join(" · ").style(theme::muted()),
-            format!("Para seguir: fundaia ask \"…\" --conversation {conversation_id}")
+            footer.join(", ").style(theme::muted()),
+            format!("Para seguir, usa fundaia ask \"…\" --conversation {conversation_id}")
                 .style(theme::muted())
         );
     }
@@ -272,7 +273,7 @@ pub async fn search(
 
     if answer.body.groups.is_empty() {
         println!(
-            "Nada coincide con «{}» en los proyectos que ves.",
+            "Nada coincide con \"{}\" en los proyectos que ves.",
             sanitise::plain(query.trim())
         );
         return Ok(());

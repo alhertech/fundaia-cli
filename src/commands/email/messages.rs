@@ -33,7 +33,7 @@ const STATUSES: [&str; 10] = [
 
 #[derive(Args)]
 pub struct SendArgs {
-    /// Quién lo envía, de un dominio verificado: hola@tienda.com o
+    /// Quién lo envía, de un dominio verificado, como hola@tienda.com o
     /// "Tienda <hola@tienda.com>". Con --template, el de la plantilla si no
     /// dices otro.
     #[arg(long, value_name = "REMITENTE")]
@@ -89,7 +89,7 @@ pub struct SendArgs {
     #[arg(long = "header", value_name = "NOMBRE=VALOR")]
     headers: Vec<String>,
 
-    /// Cuándo sale, hasta 30 días: 2026-11-03T09:00:00Z o "in 10 minutes".
+    /// Cuándo sale, hasta 30 días, como 2026-11-03T09:00:00Z o "in 10 minutes".
     #[arg(long, value_name = "CUÁNDO")]
     schedule: Option<String>,
 
@@ -102,7 +102,7 @@ pub struct SendArgs {
     #[arg(long = "var", value_name = "CLAVE=VALOR", requires = "template")]
     variables: Vec<String>,
 
-    /// Una clave para no enviarlo dos veces: repetir el envío con la misma
+    /// Una clave para no enviarlo dos veces, porque repetir el envío con la misma
     /// clave devuelve el correo de la primera vez.
     #[arg(long = "idempotency-key", value_name = "CLAVE")]
     idempotency_key: Option<String>,
@@ -144,7 +144,7 @@ pub struct AttachmentArgs {
     #[arg(value_name = "CORREO")]
     email: String,
 
-    /// El adjunto: su nombre o su posición (0, 1…).
+    /// El adjunto, por su nombre o su posición (0, 1…).
     #[arg(value_name = "ADJUNTO")]
     attachment: String,
 
@@ -249,13 +249,13 @@ fn when_words(message: &EmailMessage) -> String {
 
 fn status_line(message: &EmailMessage) -> String {
     let mut line = format!(
-        "{} · {}",
+        "{} ({})",
         sanitise::plain(status_word(&message.status)).style(status_style(&message.status)),
         message.id.style(theme::muted())
     );
     if let (Some(at), "scheduled") = (message.scheduled_at.as_deref(), message.status.as_str()) {
         line.push_str(&format!(
-            " · {}",
+            ", {}",
             format!("sale {} ({at})", time::until(at)).style(theme::muted())
         ));
     }
@@ -315,11 +315,13 @@ pub async fn list(
             Cell::styled(when_words(message), theme::muted()),
         ]);
     }
-    table.print_or("  Ningún correo todavía: fundaia email send --from … --to … --subject …");
+    table.print_or(
+        "  Ningún correo todavía. Envía uno con fundaia email send --from … --to … --subject …",
+    );
     if page.has_more {
         if let Some(last) = page.messages.last() {
             hint(&format!(
-                "más antiguos: fundaia email list --before {}",
+                "Los más antiguos se ven con fundaia email list --before {}",
                 last.id
             ));
         }
@@ -334,7 +336,7 @@ fn event_detail(event: &EmailEvent) -> String {
         .filter(|text| !text.is_empty())
         .map(sanitise::plain)
         .collect::<Vec<_>>()
-        .join(" · ")
+        .join(", ")
 }
 
 fn print_field(label: &str, value: &str) {
@@ -426,7 +428,7 @@ fn print_detail(detail: &EmailDetail) {
 
     println!();
     if message.purged {
-        hint("El contenido ya no se guarda: pasó el tiempo que conserva tu plan.");
+        hint("El contenido ya no se guarda porque pasó el tiempo que lo conserva tu plan.");
     } else if let Some(text) = detail
         .text
         .as_deref()
@@ -435,7 +437,7 @@ fn print_detail(detail: &EmailDetail) {
         print_body(text);
     } else if detail.html.is_some() {
         hint(&format!(
-            "Solo tiene HTML: fundaia email show {} --html",
+            "Solo tiene HTML. Míralo con fundaia email show {} --html",
             message.id
         ));
     }

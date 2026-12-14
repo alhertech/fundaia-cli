@@ -107,7 +107,7 @@ fn print_compose(result: &ComposeImport) {
 
     if !result.pending_variables.is_empty() {
         println!();
-        println!("  Variables que el docker-compose no resuelve:");
+        println!("  El docker-compose no resuelve estas variables.");
         for pending in &result.pending_variables {
             println!(
                 "    {}",
@@ -160,7 +160,7 @@ fn print_stacks(page: &StacksPage) {
                 }
             })
             .collect();
-        println!("      {}", members.join(" · "));
+        println!("      {}", members.join(", "));
     }
     println!();
 }

@@ -93,7 +93,7 @@ pub fn read_body(text: Option<&str>, file: Option<&Path>) -> Result<String> {
     }
     if std::io::stdin().is_terminal() {
         return Err(exit::Refused::invalid(
-            "falta el mensaje: pásalo con --body, con --file o por la entrada estándar",
+            "falta el mensaje. Pásalo con --body, con --file o por la entrada estándar",
         )
         .into());
     }
@@ -105,7 +105,7 @@ pub fn read_body(text: Option<&str>, file: Option<&Path>) -> Result<String> {
 fn author_words(author: &ForumAuthor) -> String {
     let name = sanitise::plain(&author.display_name);
     if author.team {
-        format!("{name} {}", "· equipo".style(theme::accent()))
+        format!("{name} {}", "(equipo)".style(theme::accent()))
     } else {
         name
     }
@@ -147,7 +147,7 @@ fn print_thread_line(thread: &ForumThread) {
     println!(
         "         {}",
         format!(
-            "{} · {} · {} · {} · {}",
+            "{}, {}, {}, {}, {}",
             category_name(&thread.category),
             author_words(&thread.author),
             replies_word(thread.reply_count),
@@ -179,7 +179,7 @@ pub async fn list(client: &ApiClient, query: &ForumQuery<'_>, format: Format) ->
     println!();
     let shown = if page.has_more {
         format!(
-            "  página {} · {} conversaciones · la siguiente con --page {}",
+            "  página {}, {} conversaciones, la siguiente con --page {}",
             page.page.max(1),
             page.total,
             page.page.max(1) + 1
@@ -194,14 +194,14 @@ pub async fn list(client: &ApiClient, query: &ForumQuery<'_>, format: Format) ->
 fn print_reply(reply: &ForumReply) {
     println!();
     let mut header = format!(
-        "  {} {} · {} · ▲ {}",
+        "  {} {}, {}, ▲ {}",
         "──".style(theme::muted()),
         author_words(&reply.author).style(theme::strong()),
         time::when(&reply.created_at),
         reply.score,
     );
     if reply.edited_at.is_some() {
-        header.push_str(" · editado");
+        header.push_str(", editado");
     }
     if reply.accepted {
         header.push_str(&format!(
@@ -234,7 +234,7 @@ pub async fn show(client: &ApiClient, reference: &str, format: Format) -> Result
     println!(
         "  {}",
         format!(
-            "{} · {} · {} · ▲ {} · {}",
+            "{}, {}, {}, ▲ {}, {}",
             category_name(&thread.category),
             author_words(&thread.author),
             time::when(&thread.created_at),
@@ -307,7 +307,7 @@ pub async fn reply(
 
     let thread = &answer.body.thread;
     println!(
-        "  {} respondido en {} · ahora {}",
+        "  {} respondido en {}, ahora {}",
         theme::CHECK.style(theme::success()),
         sanitise::plain(&thread.title).style(theme::strong()),
         replies_word(thread.reply_count),
@@ -332,7 +332,7 @@ pub async fn vote(client: &ApiClient, reference: &str, format: Format) -> Result
 
     let vote = &answer.body.vote;
     println!(
-        "  {} {} · ▲ {}",
+        "  {} {}, ▲ {}",
         theme::CHECK.style(theme::success()),
         if vote.voted {
             "votado"
@@ -391,7 +391,7 @@ pub async fn moderate(
     let body = moderation_body(change);
     if body.as_object().is_none_or(Map::is_empty) {
         return Err(exit::Refused::invalid(
-            "nada que cambiar: usa --pin, --unpin, --lock, --unlock, --hide o --unhide",
+            "nada que cambiar. Usa --pin, --unpin, --lock, --unlock, --hide o --unhide",
         )
         .into());
     }

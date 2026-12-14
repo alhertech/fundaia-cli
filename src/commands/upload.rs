@@ -9,6 +9,7 @@ use owo_colors::OwoColorize;
 use crate::api::client::ApiClient;
 use crate::commands::deploy;
 use crate::output::{self, Format};
+use crate::render::number;
 use crate::render::theme;
 
 const LIMIT_BYTES: u64 = 500 * 1024 * 1024;
@@ -64,11 +65,11 @@ pub async fn run(
                 "  {} {} {}",
                 theme::SKIP.style(theme::muted()),
                 path.style(theme::muted()),
-                "no se sube: parece una credencial".style(theme::muted())
+                "no se sube porque parece una credencial".style(theme::muted())
             );
         }
         println!(
-            "  {} {} {} — {} archivos, {}",
+            "  {} {} {} con {} archivos ({})",
             theme::ARROW.style(theme::accent()),
             project.name.style(theme::muted()),
             service.name.style(theme::strong()),
@@ -87,7 +88,7 @@ pub async fn run(
             output::emit(&accepted.upload);
         } else {
             println!(
-                "  {} Código guardado. Despliégalo con: fundaia deploy {} {}",
+                "  {} Código guardado. Despliégalo con fundaia deploy {} {}",
                 theme::CHECK.style(theme::success()),
                 project.slug,
                 service.slug,
@@ -108,7 +109,7 @@ pub async fn run(
         println!(
             "  {}",
             format!(
-                "Despliegue #{} en marcha. Síguelo con: fundaia logs {} {}",
+                "Despliegue #{} en marcha. Síguelo con fundaia logs {} {}",
                 deployment.number, project.slug, service.slug
             )
             .style(theme::muted()),
@@ -170,7 +171,7 @@ pub fn pack(directory: &Path) -> Result<Packed> {
     }
     if is_a_whole_home(directory) {
         bail!(
-            "{} is a home directory or the root of the filesystem — run this inside the project",
+            "{} is a home directory or the root of the filesystem; run this inside the project",
             directory.display()
         );
     }
@@ -213,7 +214,7 @@ pub fn pack(directory: &Path) -> Result<Packed> {
         bytes += entry.metadata().map(|meta| meta.len()).unwrap_or(0);
         if bytes > LIMIT_BYTES {
             bail!(
-                "the code is larger than {} — leave out what the build does not need with a .fundaiaignore",
+                "the code is larger than {}; leave out what the build does not need with a .fundaiaignore",
                 human_size(LIMIT_BYTES)
             );
         }
@@ -276,7 +277,7 @@ pub fn human_size(bytes: u64) -> String {
     if value < KIB * KIB {
         return format!("{:.0} KB", value / KIB);
     }
-    format!("{:.1} MB", value / (KIB * KIB))
+    format!("{} MB", number::decimal(value / (KIB * KIB), 1))
 }
 
 #[cfg(test)]
@@ -418,7 +419,7 @@ mod tests {
 
     #[test]
     fn it_should_print_megabytes_once_there_are_any() {
-        assert_eq!(human_size(3 * 1024 * 1024), "3.0 MB");
+        assert_eq!(human_size(3 * 1024 * 1024), "3,0 MB");
     }
 
     #[test]

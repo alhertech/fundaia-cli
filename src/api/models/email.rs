@@ -36,6 +36,22 @@ pub struct EmailAllowance {
     pub hard_stop: bool,
     #[serde(default)]
     pub retention_days: u32,
+    #[serde(default)]
+    pub monthly_ceiling: Option<u64>,
+    #[serde(default)]
+    pub overage_cents_per_thousand: Option<u64>,
+    #[serde(default)]
+    pub real_recipients: Option<bool>,
+    #[serde(default)]
+    pub broadcasts: Option<bool>,
+}
+
+#[derive(Debug, Default, Serialize, Deserialize)]
+pub struct PlatformPlan {
+    #[serde(default)]
+    pub key: String,
+    #[serde(default)]
+    pub name: String,
 }
 
 #[derive(Debug, Default, Serialize, Deserialize)]
@@ -59,6 +75,12 @@ pub struct EmailSubscription {
     #[serde(default)]
     pub plan: Option<EmailPlan>,
     #[serde(default)]
+    pub source: Option<String>,
+    #[serde(default)]
+    pub tier: Option<String>,
+    #[serde(default)]
+    pub platform_plan: Option<PlatformPlan>,
+    #[serde(default)]
     pub allowance: Option<EmailAllowance>,
     #[serde(default)]
     pub usage: EmailUsage,
@@ -71,11 +93,7 @@ pub struct EmailSubscription {
     #[serde(default)]
     pub period_end: Option<String>,
     #[serde(default)]
-    pub selling: bool,
-    #[serde(default)]
-    pub plans: Vec<EmailPlan>,
-    #[serde(default)]
-    pub on_sale: Vec<String>,
+    pub stop_notice: Option<String>,
 }
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -529,11 +547,30 @@ pub struct EmailBroadcast {
     #[serde(default)]
     pub failure_reason: Option<String>,
     #[serde(default)]
+    pub send_again: Option<String>,
+    #[serde(default)]
     pub created_at: String,
     #[serde(default)]
     pub updated_at: String,
     #[serde(default)]
     pub counts: Option<BTreeMap<String, u64>>,
+    #[serde(default)]
+    pub progress: Option<BroadcastProgress>,
+}
+
+#[derive(Debug, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BroadcastProgress {
+    #[serde(default)]
+    pub sent: u64,
+    #[serde(default)]
+    pub total: u64,
+    #[serde(default)]
+    pub continues_tomorrow: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub continues_at: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub continues_at_words: Option<String>,
 }
 
 #[derive(Debug, Serialize, Deserialize)]

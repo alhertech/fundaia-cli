@@ -47,9 +47,9 @@ impl Exit {
         match self {
             Exit::Ok => "It worked.",
             Exit::Internal => {
-                "A bug here, or a platform that broke rather than refused. Read the deployment or the activity log before assuming nothing happened: a call can fail after it has written."
+                "A bug here, or a platform that broke rather than refused. Read the deployment or the activity log before assuming nothing happened, because a call can fail after it has written."
             }
-            Exit::NotFound => "Nothing goes by that name — or nothing this token can reach.",
+            Exit::NotFound => "Nothing goes by that name, or nothing this token can reach.",
             Exit::Invalid => "Understood and refused. The identical call is refused identically.",
             Exit::Unauthorized => "No token, or one the platform no longer knows.",
             Exit::Forbidden => "A real token without reach into that project.",
@@ -58,9 +58,9 @@ impl Exit {
             }
             Exit::RateLimited => "Too many calls in a row. Nothing about the call was wrong.",
             Exit::Upstream => {
-                "Something the platform does not control misbehaved: GitHub, a registry, the machine."
+                "Something the platform does not control misbehaved, such as GitHub, a registry or the machine."
             }
-            Exit::Unreachable => "The instance was never reached: no DNS, no route, no answer.",
+            Exit::Unreachable => "The instance was never reached (no DNS, no route, no answer).",
             Exit::DeploymentFailed => {
                 "The command worked and the deployment it started did not. The pipeline says which stage stopped."
             }
@@ -219,10 +219,10 @@ fn unreachable(error: &anyhow::Error) -> bool {
 }
 
 const DATABASE_UPGRADE_HINT: &str =
-    "La actualización de la base ha fallado: `fundaia database show <id>` dice en qué fase paró.";
+    "La actualización de la base ha fallado, y `fundaia database show <id>` dice en qué fase paró.";
 
 const BACKUP_RESTORE_HINT: &str =
-    "La restauración ha fallado: `fundaia backups restores <proyecto> <servicio>` dice en qué fase paró.";
+    "La restauración ha fallado, y `fundaia backups restores <proyecto> <servicio>` dice en qué fase paró.";
 
 const NO_DNS_CONNECTION: &str = "no-connection";
 
@@ -257,25 +257,25 @@ pub fn hint_for(error: &anyhow::Error, exit: Exit) -> Option<&'static str> {
 pub fn hint(exit: Exit) -> Option<&'static str> {
     match exit {
         Exit::NotFound => Some(
-            "Ese nombre no existe aquí: `fundaia status` dice qué hay. Puede ser de otra cuenta.",
+            "Ese nombre no existe aquí, y `fundaia status` dice qué hay. Puede ser de otra cuenta.",
         ),
-        Exit::Invalid => Some("Cambia la llamada: repetirla igual se rechaza igual."),
+        Exit::Invalid => Some("Cambia la llamada, porque repetirla igual se rechaza igual."),
         Exit::Unauthorized => Some("Ejecuta `fundaia login` para volver a entrar."),
         Exit::Forbidden => {
-            Some("El token es válido pero no alcanza ese proyecto: pídelo a quien lo comparte.")
+            Some("El token es válido pero no alcanza ese proyecto, así que pídelo a quien lo comparte.")
         }
         Exit::Conflict => Some(
             "Ya hay algo con ese nombre, hay un despliegue en curso o el entorno está congelado (--force).",
         ),
-        Exit::RateLimited => Some("Demasiadas peticiones seguidas: espera un minuto y repite."),
+        Exit::RateLimited => Some("Demasiadas peticiones seguidas. Espera un minuto y repite."),
         Exit::Upstream => {
-            Some("Ha fallado algo de fuera (GitHub, un registro, la máquina): repite una vez.")
+            Some("Ha fallado algo de fuera (GitHub, un registro, la máquina), así que repite una vez.")
         }
         Exit::Unreachable => {
-            Some("No se ha llegado a la instancia: comprueba `fundaia whoami` y la red.")
+            Some("No se ha llegado a la instancia. Comprueba `fundaia whoami` y la red.")
         }
         Exit::DeploymentFailed => {
-            Some("El despliegue ha fallado: `fundaia logs --step` en el paso que paró.")
+            Some("El despliegue ha fallado. Mira `fundaia logs --step` en el paso que paró.")
         }
         Exit::Internal | Exit::Ok => None,
     }

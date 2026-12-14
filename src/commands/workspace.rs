@@ -5,6 +5,7 @@ use crate::api::client::ApiClient;
 use crate::api::models::{Member, WorkspaceClosure};
 use crate::exit::Refused;
 use crate::output::{self, Format};
+use crate::render::number;
 use crate::render::sanitise;
 use crate::render::table::{Cell, Table};
 use crate::render::theme;
@@ -44,12 +45,12 @@ pub async fn list(client: &ApiClient, format: Format) -> Result<()> {
                     .role
                     .as_deref()
                     .map(role_label)
-                    .unwrap_or("—")
+                    .unwrap_or("")
                     .to_string(),
             ),
             match &workspace.closure {
                 Some(closure) => Cell::styled(closure_cell(closure), theme::warning()),
-                None => Cell::styled("—", theme::muted()),
+                None => Cell::styled("", theme::muted()),
             },
         ]);
     }
@@ -64,10 +65,10 @@ fn format_euros(micros: i64) -> String {
         return "0 €".to_string();
     }
     if euros.abs() < 0.01 {
-        return format!("{euros:.4} €");
+        return format!("{} €", number::decimal(euros, 4));
     }
 
-    format!("{euros:.2} €")
+    format!("{} €", number::decimal(euros, 2))
 }
 
 fn euros_of_cents(cents: u64) -> String {
@@ -88,13 +89,13 @@ pub async fn withdraw(
         let status = client.withdrawal_status(&workspace.id).await?;
         let refusal = match status.available_until {
             Some(until) => format!(
-                "desistir cancela ahora mismo la suscripción de `{}` y te devuelve la cuota de los días que no hayas usado; el plazo acaba {}: repite con --confirm {}",
+                "desistir cancela ahora mismo la suscripción de `{}` y te devuelve la cuota de los días que no hayas usado. El plazo acaba {}. Para desistir, repite con --confirm {}",
                 workspace.name,
                 time::until(&until),
                 workspace.slug,
             ),
             None => format!(
-                "`{}` no tiene un contrato del que pueda desistir: ya pasaron los 14 días, no hay suscripción en vigor o ya desististe",
+                "`{}` no tiene un contrato del que pueda desistir, porque ya pasaron los 14 días, no hay suscripción en vigor o ya desististe",
                 workspace.name,
             ),
         };
@@ -107,7 +108,7 @@ pub async fn withdraw(
     }
 
     println!(
-        "  {} Has desistido del contrato de {}: suscripción cancelada y {} reembolsados.",
+        "  {} Has desistido del contrato de {}, con la suscripción cancelada y {} reembolsados.",
         theme::CHECK.style(theme::success()),
         workspace.name.style(theme::strong()),
         euros_of_cents(withdrawal.refunded_cents),
@@ -150,7 +151,7 @@ pub async fn credits(client: &ApiClient, reference: Option<&str>, format: Format
         println!();
         println!(
             "  {}",
-            "Sin saldo: los agentes de este espacio están parados.".style(theme::warning()),
+            "Sin saldo, así que los agentes de este espacio están parados.".style(theme::warning()),
         );
     } else if credits.running_low {
         println!();
@@ -194,7 +195,7 @@ pub async fn credits(client: &ApiClient, reference: Option<&str>, format: Format
 
 fn phase_label(phase: &str) -> &str {
     match phase {
-        "exporting" => "exportando: descarga lo que necesites",
+        "exporting" => "exportando (descarga lo que necesites)",
         "purging" => "borrando",
         "retained" => "solo facturación",
         "forgotten" => "olvidado",
@@ -303,7 +304,7 @@ pub async fn close(
         .filter(|typed| *typed == workspace.name.as_str() || *typed == workspace.slug.as_str())
     else {
         return Err(Refused::invalid(format!(
-            "cerrar `{}` para sus servicios y, en 30 días, borra sus proyectos, sus volúmenes y sus copias: repite el nombre con --confirm {}. Su plan se da de baja: no se renueva al acabar el mes ya pagado y no se devuelve lo que queda de él. Si lo reabres antes de que acabe ese mes, el plan sigue; después, contrata un plan en Facturación para reabrirlo.",
+            "cerrar `{}` para sus servicios y, en 30 días, borra sus proyectos, sus volúmenes y sus copias. Repite el nombre con --confirm {}. Su plan se da de baja, no se renueva al acabar el mes ya pagado y no se devuelve lo que queda de él. Si lo reabres antes de que acabe ese mes, el plan sigue; después, contrata un plan en Facturación para reabrirlo.",
             workspace.name, workspace.slug,
         ))
         .into());
@@ -354,7 +355,7 @@ pub async fn require_second_factor(
         .to_string();
     if answer.body.workspace.require_second_factor {
         println!(
-            "  {} {name} exige doble factor: quien no tenga passkey ni código de verificación no entra en sus proyectos.",
+            "  {} {name} exige doble factor, así que quien no tenga passkey ni código de verificación no entra en sus proyectos.",
             theme::CHECK.style(theme::success())
         );
     } else {
@@ -383,7 +384,7 @@ impl MemberLine {
             .display_name
             .clone()
             .unwrap_or_else(|| member.user_id.clone());
-        let none = || "—".to_string();
+        let none = String::new;
         if member.account_deleted {
             return Self {
                 name,
@@ -450,7 +451,7 @@ pub async fn members(client: &ApiClient, reference: Option<&str>, format: Format
                         theme::muted()
                     },
                 ),
-                None => Cell::styled("—", theme::muted()),
+                None => Cell::styled("", theme::muted()),
             },
             Cell::styled(shown.seen, theme::muted()),
         ]);
@@ -578,7 +579,7 @@ mod tests {
         assert_eq!(shown.name, "Cuenta eliminada");
         assert_eq!(
             [shown.github, shown.email, shown.role, shown.seen],
-            ["—", "—", "—", "—"]
+            ["", "", "", ""]
         );
     }
 
@@ -594,7 +595,7 @@ mod tests {
         assert_eq!(shown.name, "Ana");
         assert_eq!(shown.github, "@ana");
         assert_eq!(shown.email, "ana@example.com");
-        assert_ne!(shown.role, "—");
+        assert_ne!(shown.role, "");
     }
 
     #[test]

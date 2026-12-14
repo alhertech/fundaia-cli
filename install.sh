@@ -36,13 +36,13 @@ target_triple() {
   case "$os" in
     Darwin) os_part="apple-darwin" ;;
     Linux)  os_part="unknown-linux-gnu" ;;
-    *) die "there is no prebuilt binary for $os — try: cargo install $CRATE" ;;
+    *) die "there is no prebuilt binary for $os; try: cargo install $CRATE" ;;
   esac
 
   case "$arch" in
     x86_64 | amd64) arch_part="x86_64" ;;
     arm64 | aarch64) arch_part="aarch64" ;;
-    *) die "there is no prebuilt binary for $arch — try: cargo install $CRATE" ;;
+    *) die "there is no prebuilt binary for $arch; try: cargo install $CRATE" ;;
   esac
 
   printf '%s-%s' "$arch_part" "$os_part"
@@ -73,7 +73,7 @@ trap 'rm -rf "$WORK"' EXIT INT TERM
 
 say "descargando…"
 curl -fsSL "$BASE/$ARCHIVE" -o "$WORK/$ARCHIVE" \
-  || die "could not download $ARCHIVE — the release has no binary for $TARGET; try: cargo install $CRATE"
+  || die "could not download $ARCHIVE: the release has no binary for $TARGET; try: cargo install $CRATE"
 
 # ---------------------------------------------------------------- checksum
 
@@ -90,7 +90,7 @@ if curl -fsSL "$BASE/$ARCHIVE.sha256" -o "$WORK/$ARCHIVE.sha256" 2>/dev/null; th
   fi
 
   if [ -n "$actual" ] && [ "$actual" != "$expected" ]; then
-    die "the checksum does not match — refusing to install"
+    die "the checksum does not match, refusing to install"
   fi
   [ -n "$actual" ] && say "checksum correcto"
 else

@@ -29,7 +29,7 @@ enum KeysCommand {
         #[arg(long, value_name = "NOMBRE")]
         name: String,
 
-        /// Que solo pueda enviar: ni dominios, ni contactos, ni webhooks.
+        /// Que solo pueda enviar, sin tocar dominios, contactos ni webhooks.
         #[arg(long)]
         sending: bool,
 
@@ -38,7 +38,7 @@ enum KeysCommand {
         domain: Option<String>,
     },
 
-    /// Revoca una clave: lo que la use deja de poder enviar al momento.
+    /// Revoca una clave, y lo que la use deja de poder enviar al momento.
     Remove {
         /// Su nombre o su id.
         #[arg(value_name = "CLAVE")]
@@ -117,7 +117,9 @@ pub async fn run(
                     ),
                 ]);
             }
-            table.print_or("  Ninguna clave todavía: fundaia email keys create --name <nombre>");
+            table.print_or(
+                "  Ninguna clave todavía. Crea una con fundaia email keys create --name <nombre>",
+            );
             Ok(())
         }
         Some(KeysCommand::Create {
@@ -150,7 +152,7 @@ pub async fn run(
             ));
             println!(
                 "  {}",
-                "Guárdala ahora: no se volverá a mostrar.".style(theme::warning())
+                "Guárdala ahora, porque no se volverá a mostrar.".style(theme::warning())
             );
             println!("  {}", sanitise::plain(&created.token));
             hint("Va en Authorization: Bearer, como FUNDAIA_SEND_API_KEY, o de contraseña SMTP.");
@@ -162,7 +164,7 @@ pub async fn run(
                 confirm.as_deref(),
                 &[&found.name, &found.id],
                 format!(
-                    "revocar `{}` deja sin envío a quien la use, al momento: repite su nombre con --confirm {}",
+                    "revocar `{}` deja sin envío a quien la use, al momento. Repite su nombre con --confirm {}",
                     found.name, found.name
                 ),
             )?;
@@ -211,16 +213,16 @@ pub async fn connect(
         sanitise::plain(&connection.key.name)
     ));
     if connection.variables.is_empty() {
-        hint("Sus variables ya estaban selladas: no se ha cambiado ninguna.");
+        hint("Sus variables ya estaban selladas, así que no se ha cambiado ninguna.");
     } else {
         hint(&format!(
-            "Variables: {}. Si está en marcha, se despliega de nuevo con ellas.",
+            "Ahora tiene {}. Si está en marcha, se despliega de nuevo con ellas.",
             connection.variables.join(", ")
         ));
     }
     if !connection.revoked_keys.is_empty() {
         hint(&format!(
-            "La clave que tenía queda revocada: {}",
+            "Queda revocada la clave que tenía, {}.",
             connection.revoked_keys.join(", ")
         ));
     }

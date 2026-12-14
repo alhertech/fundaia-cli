@@ -45,7 +45,7 @@ enum WebhooksCommand {
         #[arg(long, value_name = "URL")]
         endpoint: Option<String>,
 
-        /// Sus eventos, todos: sustituyen a los que tiene.
+        /// Sus eventos, todos, que sustituyen a los que tiene.
         #[arg(long = "event", value_name = "EVENTO", value_delimiter = ',')]
         events: Vec<String>,
 
@@ -76,7 +76,7 @@ enum WebhooksCommand {
         webhook: String,
     },
 
-    /// Los últimos envíos a un webhook: evento, estado, intentos y error.
+    /// Los últimos envíos a un webhook, con su evento, estado, intentos y error.
     Deliveries {
         /// Su id o su dirección.
         #[arg(value_name = "WEBHOOK")]
@@ -208,12 +208,12 @@ pub async fn run(
                 ]);
             }
             table.print_or(
-                "  Ningún webhook todavía: fundaia email webhooks add --endpoint https://…",
+                "  Ningún webhook todavía. Añade uno con fundaia email webhooks add --endpoint https://…",
             );
             if !page.events.is_empty() {
                 println!();
                 hint(&sanitise::plain(&format!(
-                    "Eventos: {}",
+                    "Los eventos posibles son {}",
                     page.events.join(", ")
                 )));
             }
@@ -238,7 +238,7 @@ pub async fn run(
             ));
             println!(
                 "  {}",
-                "Secreto para comprobar la firma (webhook-signature), no se volverá a mostrar:"
+                "Este es el secreto para comprobar la firma (webhook-signature). Cópialo ahora, porque no se volverá a mostrar."
                     .style(theme::warning())
             );
             println!("  {}", sanitise::plain(&created.signing_secret));
@@ -265,7 +265,7 @@ pub async fn run(
             let body = webhook_body(endpoint.as_deref(), &events, enabled);
             if body.as_object().is_none_or(Map::is_empty) {
                 return Err(Refused::invalid(
-                    "nada que cambiar: usa --endpoint, --event, --enable o --disable",
+                    "nada que cambiar. Usa --endpoint, --event, --enable o --disable",
                 )
                 .into());
             }
@@ -281,7 +281,7 @@ pub async fn run(
                 "{} {}",
                 sanitise::plain(&changed.endpoint).style(theme::strong()),
                 if changed.enabled {
-                    sanitise::plain(&format!("recibe: {}", changed.events.join(", ")))
+                    sanitise::plain(&format!("recibe {}", changed.events.join(", ")))
                 } else {
                     "en pausa".to_owned()
                 }
@@ -295,7 +295,7 @@ pub async fn run(
                 confirm.as_deref(),
                 &[&found.id, &found.endpoint],
                 format!(
-                    "borrar el webhook de {} olvida su secreto: repite su id con --confirm {}",
+                    "borrar el webhook de {} olvida su secreto. Repite su id con --confirm {}",
                     found.endpoint, found.id
                 ),
             )?;

@@ -3,6 +3,7 @@ use owo_colors::OwoColorize;
 
 use crate::api::client::ApiClient;
 use crate::output::{self, Format};
+use crate::render::number;
 use crate::render::sanitise;
 use crate::render::table::{Cell, Table};
 use crate::render::theme;
@@ -44,7 +45,7 @@ pub async fn list(
                 },
             ),
             Cell::plain(if directory {
-                "—".to_owned()
+                String::new()
             } else {
                 size_word(entry.size_bytes)
             }),
@@ -83,7 +84,7 @@ pub async fn cat(
                 eprintln!(
                     "  {}",
                     format!(
-                        "Solo los primeros 256 KB de {}: `fundaia files get` lo descarga entero.",
+                        "Solo los primeros 256 KB de {}. Descárgalo entero con `fundaia files get`.",
                         size_word(preview.size_bytes)
                     )
                     .style(theme::warning())
@@ -93,7 +94,7 @@ pub async fn cat(
         None => eprintln!(
             "  {}",
             format!(
-                "Es un archivo binario de {}: `fundaia files get` lo descarga.",
+                "Es un archivo binario de {}. Descárgalo con `fundaia files get`.",
                 size_word(preview.size_bytes)
             )
             .style(theme::muted())
@@ -140,11 +141,11 @@ fn size_word(bytes: u64) -> String {
     if size < KB {
         format!("{bytes} B")
     } else if size < KB * KB {
-        format!("{:.1} KB", size / KB)
+        format!("{} KB", number::decimal(size / KB, 1))
     } else if size < KB * KB * KB {
-        format!("{:.1} MB", size / KB / KB)
+        format!("{} MB", number::decimal(size / KB / KB, 1))
     } else {
-        format!("{:.1} GB", size / KB / KB / KB)
+        format!("{} GB", number::decimal(size / KB / KB / KB, 1))
     }
 }
 
@@ -159,6 +160,6 @@ mod tests {
 
     #[test]
     fn it_should_say_a_large_file_in_megabytes() {
-        assert_eq!(size_word(5 * 1024 * 1024), "5.0 MB");
+        assert_eq!(size_word(5 * 1024 * 1024), "5,0 MB");
     }
 }

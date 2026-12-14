@@ -24,7 +24,7 @@ pub fn method_short(method: BackupMethod) -> &'static str {
     match method {
         BackupMethod::Volume => "volumen",
         BackupMethod::PostgresDump => "volcado",
-        BackupMethod::Unknown => "—",
+        BackupMethod::Unknown => "desconocido",
     }
 }
 
@@ -32,14 +32,14 @@ pub fn method_long(method: BackupMethod) -> &'static str {
     match method {
         BackupMethod::Volume => "Copia del volumen",
         BackupMethod::PostgresDump => "Volcado de PostgreSQL",
-        BackupMethod::Unknown => "—",
+        BackupMethod::Unknown => "Método desconocido",
     }
 }
 
 pub fn duration(millis: Option<u64>) -> String {
     millis
         .and_then(|millis| i64::try_from(millis).ok())
-        .map_or_else(|| "—".to_owned(), format_millis)
+        .map_or_else(String::new, format_millis)
 }
 
 pub fn backup_phase(phase: &str) -> String {
@@ -74,7 +74,7 @@ pub fn restore_status(status: RestoreStatus) -> &'static str {
         RestoreStatus::Failed => "falló",
         RestoreStatus::RollingBack => "volviendo atrás",
         RestoreStatus::RolledBack => "deshecha",
-        RestoreStatus::Unknown => "—",
+        RestoreStatus::Unknown => "",
     }
 }
 
@@ -91,7 +91,7 @@ pub fn restore_mode(mode: RestoreMode) -> &'static str {
     match mode {
         RestoreMode::InPlace => "encima",
         RestoreMode::NewEnvironment => "entorno nuevo",
-        RestoreMode::Unknown => "—",
+        RestoreMode::Unknown => "",
     }
 }
 
@@ -103,7 +103,7 @@ pub fn backup_status(backup: &Backup) -> String {
         other => sanitise::plain(other),
     };
     if backup.locked {
-        format!("{status} · guardada")
+        format!("{status}, guardada")
     } else {
         status
     }
@@ -189,13 +189,13 @@ pub fn replicas_of(backup: &Backup) -> Vec<Replica> {
 pub fn drive_column(backup: &Backup) -> (String, Style) {
     let replicas = replicas_of(backup);
     if replicas.is_empty() {
-        return ("—".to_owned(), theme::muted());
+        return (String::new(), theme::muted());
     }
     let text = replicas
         .iter()
         .map(|replica| replica_mark(replica, Some(ERROR_WIDTH_IN_TABLE)))
         .collect::<Vec<_>>()
-        .join(" · ");
+        .join(", ");
     let states: Vec<ReplicaState> = replicas.iter().map(replica_state).collect();
     let worst = [
         ReplicaState::Failed,
@@ -220,16 +220,17 @@ pub fn stop_notice(seconds: Option<u64>) -> String {
 pub fn in_place_sentence(restorable: &Restorable, stop_seconds: Option<u64>) -> String {
     match restorable.in_place {
         InPlaceRestore::NoDowntime => {
-            "sin cortar el servicio: las consultas esperan unos segundos mientras cambia".to_owned()
+            "sin cortar el servicio, aunque las consultas esperan unos segundos mientras cambia"
+                .to_owned()
         }
         InPlaceRestore::StopsService => match stop_seconds {
             Some(seconds) => format!("para el servicio unos {seconds} s"),
             None => "para el servicio mientras se sobrescribe el volumen".to_owned(),
         },
         InPlaceRestore::Unavailable => {
-            "no: falta el archivo en el servidor y en el remoto".to_owned()
+            "no, porque falta el archivo en el servidor y en el remoto".to_owned()
         }
-        InPlaceRestore::Unknown => "—".to_owned(),
+        InPlaceRestore::Unknown => "no se sabe".to_owned(),
     }
 }
 
@@ -313,7 +314,7 @@ mod tests {
             replica(ReplicaKind::Encrypted, Some("2026-11-16T10:01:00Z"), None),
             replica(ReplicaKind::Plain, None, None),
         ]);
-        assert_eq!(drive_column(&backup).0, "cifrada ✓ · sin cifrar subiendo");
+        assert_eq!(drive_column(&backup).0, "cifrada ✓, sin cifrar subiendo");
     }
 
     #[test]
@@ -325,7 +326,7 @@ mod tests {
 
     #[test]
     fn it_should_leave_the_drive_column_empty_for_a_copy_never_sent() {
-        assert_eq!(drive_column(&backup_with(Vec::new())).0, "—");
+        assert_eq!(drive_column(&backup_with(Vec::new())).0, "");
     }
 
     #[test]
@@ -364,11 +365,11 @@ mod tests {
 
     #[test]
     fn it_should_write_a_duration_in_seconds() {
-        assert_eq!(duration(Some(8_123)), "8.1s");
+        assert_eq!(duration(Some(8_123)), "8,1s");
     }
 
     #[test]
     fn it_should_write_no_duration_while_a_copy_runs() {
-        assert_eq!(duration(None), "—");
+        assert_eq!(duration(None), "");
     }
 }

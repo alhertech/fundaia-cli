@@ -77,9 +77,9 @@ pub async fn show(client: &ApiClient, reference: Option<&str>, format: Format) -
 
 fn unplanned_words(billing: &WorkspaceBilling) -> &'static str {
     if billing.governed {
-        "Sin plan: este espacio no tiene suscripción. Mira los planes con `fundaia plans` y contrata en la web, en Facturación."
+        "Este espacio no tiene plan ni suscripción. Mira los planes con `fundaia plans` y contrata en la web, en Facturación."
     } else {
-        "Este espacio está exento: su consumo no se factura."
+        "Este espacio está exento, así que su consumo no se factura."
     }
 }
 
@@ -88,7 +88,7 @@ fn summary_lines(billing: &WorkspaceBilling, plan_name: &str) -> Vec<(&'static s
         (
             "plan      ",
             format!(
-                "{} · {}/mes con {} de uso incluido",
+                "{}, {}/mes con {} de uso incluido",
                 sanitise::plain(plan_name),
                 cents_words(billing.monthly_cents),
                 cents_words(billing.included_cents)
@@ -108,7 +108,7 @@ fn summary_lines(billing: &WorkspaceBilling, plan_name: &str) -> Vec<(&'static s
 fn period_words(billing: &WorkspaceBilling) -> String {
     match (&billing.period_start, &billing.period_end) {
         (Some(start), Some(end)) => format!("del {} al {}", first_day_words(start), day_words(end)),
-        _ => "—".to_owned(),
+        _ => "sin fecha".to_owned(),
     }
 }
 
@@ -122,7 +122,7 @@ fn forecast_words(forecast: &CostForecast) -> String {
         )
     };
     format!(
-        "{} de uso al cerrar el periodo · factura {} ({beyond})",
+        "{} de uso al cerrar el periodo, factura {} ({beyond})",
         euro_words(forecast.projected_micros),
         euro_words(forecast.projected_bill_micros)
     )
@@ -134,7 +134,7 @@ fn storage_words(storage: &StorageUsage) -> String {
         |ceiling| format!("tope del plan {}", megabytes_words(Some(ceiling))),
     );
     format!(
-        "{} ocupados de {} reservados · {ceiling}",
+        "{} ocupados de {} reservados, {ceiling}",
         bytes_words(storage.used_bytes),
         megabytes_words(Some(storage.committed_mb))
     )
@@ -156,7 +156,7 @@ fn standing_words(billing: &WorkspaceBilling) -> Option<(String, owo_colors::Sty
             })
         }
         BillingStanding::Suspended => Some((
-            "Suspendido: no se puede desplegar hasta que se suba el límite de gasto o entre el pago."
+            "Suspendido. No se puede desplegar hasta que se suba el límite de gasto o entre el pago."
                 .to_owned(),
             theme::danger(),
         )),
@@ -170,7 +170,7 @@ fn offered_custom_plan(billing: &WorkspaceBilling) {
         println!(
             "  {} {}",
             format!(
-                "Tienes un plan a medida preparado, «{}»:",
+                "Tienes un plan a medida preparado, \"{}\", de",
                 sanitise::plain(&offered.name)
             )
             .style(theme::accent()),
@@ -296,7 +296,7 @@ mod tests {
 
     #[test]
     fn it_should_name_the_plan_with_its_fee_and_included_usage() {
-        assert_eq!(line("plan"), "Hobby · 10 €/mes con 10 € de uso incluido");
+        assert_eq!(line("plan"), "Hobby, 10 €/mes con 10 € de uso incluido");
     }
 
     #[test]
@@ -336,7 +336,7 @@ mod tests {
     fn it_should_say_what_the_volumes_occupy_against_the_ceiling() {
         assert_eq!(
             storage_words(&billing().storage.unwrap_or_default()),
-            "1,2 GB ocupados de 5 GB reservados · tope del plan 20 GB"
+            "1,2 GB ocupados de 5 GB reservados, tope del plan 20 GB"
         );
     }
 
@@ -367,7 +367,7 @@ mod tests {
         };
         assert_eq!(
             forecast_words(&forecast),
-            "8,00 € de uso al cerrar el periodo · factura 10,00 € (cabe en el uso incluido)"
+            "8,00 € de uso al cerrar el periodo, factura 10,00 € (cabe en el uso incluido)"
         );
     }
 

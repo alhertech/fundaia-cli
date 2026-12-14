@@ -83,13 +83,13 @@ pub async fn run(
 
     if !output_format.is_json() {
         println!(
-            "  {} {} #{}{} · Ctrl-C para salir",
+            "  {} {} #{}{} (Ctrl-C para salir)",
             theme::ARROW.style(theme::accent()),
             service.name.style(theme::strong()),
             deployment.number,
             query
                 .stage
-                .map_or_else(String::new, |step| format!(" · {step}")),
+                .map_or_else(String::new, |step| format!(", {step}")),
         );
     }
 

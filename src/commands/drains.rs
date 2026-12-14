@@ -40,7 +40,7 @@ pub async fn list(client: &ApiClient, project_reference: &str, format: Format) -
             ),
             Cell::styled(
                 format!(
-                    "{} · {}",
+                    "{}, {}",
                     sanitise::plain(&drain.kind_label),
                     sanitise::plain(&drain.endpoint_hint)
                 ),
@@ -65,7 +65,7 @@ pub async fn list(client: &ApiClient, project_reference: &str, format: Format) -
     {
         if let Some(error) = &drain.last_error {
             println!(
-                "  {} {}: {}",
+                "  {} {} falló ({})",
                 theme::CROSS.style(theme::danger()),
                 sanitise::plain(&drain.name).style(theme::strong()),
                 sanitise::plain(error),
@@ -208,10 +208,10 @@ pub async fn remove(
 pub fn header_of(raw: &str) -> Result<(String, String), String> {
     let (name, value) = raw
         .split_once(':')
-        .ok_or_else(|| format!("«{raw}» no es una cabecera: escribe Nombre: valor"))?;
+        .ok_or_else(|| format!("\"{raw}\" no es una cabecera. Escríbela como Nombre: valor"))?;
     let name = name.trim();
     if name.is_empty() {
-        return Err(format!("«{raw}» no tiene nombre de cabecera"));
+        return Err(format!("\"{raw}\" no tiene nombre de cabecera"));
     }
     Ok((name.to_owned(), value.trim().to_owned()))
 }
@@ -259,7 +259,7 @@ fn state_cell(drain: &LogDrain) -> Cell {
 
 fn last_delivery(drain: &LogDrain) -> String {
     match &drain.last_delivered_at {
-        None => "—".to_owned(),
+        None => "nunca".to_owned(),
         Some(at) => time::relative_time(at).unwrap_or_else(|| at.clone()),
     }
 }

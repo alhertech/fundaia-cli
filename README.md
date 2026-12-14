@@ -2,7 +2,7 @@
 
 The command line for the [Fundaia](https://infrastructure.fundaia.com) deployment platform: projects,
 services, variables, deployments, logs and metrics, from a terminal. It talks to any instance of the
-platform — `--url` and profiles are first-class, so one binary reaches production, staging and a
+platform: `--url` and profiles are first-class, so one binary reaches production, staging and a
 laptop.
 
 What the platform does, and every command grouped by topic, is in the product documentation:
@@ -57,7 +57,7 @@ guess.
 
 ## Scripting and AI agents
 
-- `--json` (or `FUNDAIA_JSON=1`) prints one compact JSON value on stdout — the server's own DTOs.
+- `--json` (or `FUNDAIA_JSON=1`) prints one compact JSON value on stdout, the server's own DTOs.
   `logs -f` and `watch` print one object per line; `deploy --json` waits and prints one result.
   The diagnosis commands (`attention`, `health`, `diagnose`, `grep`, `deps`, `compare`, `probe`,
   `security`…) print the same object the matching MCP tool returns.
@@ -67,12 +67,12 @@ guess.
 
   | Exit | Meaning | Retryable |
   |---|---|---|
-  | 0 | success | — |
+  | 0 | success | |
   | 1 | a bug in the CLI | yes |
   | 2 | bad arguments (clap) | no |
   | 3 | `not_found` | no |
   | 4 | `validation_failed` | no |
-  | 5 | `unauthorized` — run `fundaia login` | no |
+  | 5 | `unauthorized` (run `fundaia login`) | no |
   | 6 | `forbidden` | no |
   | 7 | `conflict`, `deploy_frozen`, `no-connection` | no |
   | 8 | `rate_limited` | yes |
@@ -122,14 +122,14 @@ A saved token never travels to another host: `--url` pointing elsewhere than the
 ## Updates
 
 The tool updates itself. Once a day it asks crates.io for a newer release (alongside the command,
-never before it), and installs it: the release binary when it can be downloaded — its `sha256` is
-mandatory — and `cargo install` otherwise. The swap is a `rename`, so the running command finishes on the version it started with.
+never before it), and installs it: the release binary when it can be downloaded (its `sha256` is
+mandatory) and `cargo install` otherwise. The swap is a `rename`, so the running command finishes on the version it started with.
 Notices go to stderr; nothing here can make a command that worked exit non-zero.
 
 | | |
 |---|---|
 | Inside CI (`CI` set) | Notice only, never installs |
-| `FUNDAIA_NO_SELF_UPDATE=1` | Notice only — your package manager owns the binary |
+| `FUNDAIA_NO_SELF_UPDATE=1` | Notice only: your package manager owns the binary |
 | `FUNDAIA_NO_UPDATE_CHECK=1` | No check at all |
 | `fundaia upgrade [--check]` | Update now, ignoring the daily cache |
 | `fundaia changelog [<version>\|--since <v>\|--all]` | What each version brought, compiled into the binary |
@@ -150,7 +150,7 @@ The server runs formatting, clippy, the tests, the performance budgets and the 8
 ceiling (`deploy/cli/build.sh`) before anything is published.
 
 A new command is finished when it has its `--json` shape and its row in `EFFECT_OF`
-(`src/commands/schema.rs`); the platform side — service, REST route, MCP tool — is described in
+(`src/commands/schema.rs`); the platform side (service, REST route, MCP tool) is described in
 `.claude/rules/surfaces.md`.
 
 ## Releasing

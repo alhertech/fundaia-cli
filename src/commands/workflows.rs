@@ -30,7 +30,7 @@ pub async fn list(
     if workflows.is_empty() {
         println!(
             "{}",
-            "Ningún workflow: añade .fundaia/workflows/*.yml al repositorio y vuelve con --refresh."
+            "No hay ningún workflow. Añade .fundaia/workflows/*.yml al repositorio y vuelve con --refresh."
                 .style(theme::muted())
         );
         return Ok(());
@@ -122,7 +122,7 @@ fn branch_of<Job>(run: &WorkflowRun<Job>) -> String {
 fn trigger_and_actor<Job>(run: &WorkflowRun<Job>) -> String {
     match (run.trigger.as_str(), run.triggered_by_name.as_deref()) {
         ("schedule", _) | ("workflow_run", _) | (_, None) => run.trigger.clone(),
-        (_, Some(name)) => format!("{} · {}", run.trigger, name),
+        (_, Some(name)) => format!("{}, {}", run.trigger, name),
     }
 }
 
@@ -154,7 +154,7 @@ pub async fn run(
     }
 
     println!(
-        "Ejecución #{} de {} en cola ({}@{}). Sigue con: fundaia workflows show {}",
+        "Ejecución #{} de {} en cola ({}@{}). Síguela con fundaia workflows show {}",
         started.number,
         started.workflow_name.style(theme::strong()),
         started.branch,
@@ -177,7 +177,7 @@ pub async fn show(client: &ApiClient, run_id: &str, format: Format) -> Result<()
 
 fn print_run(run: &WorkflowRun) {
     println!(
-        "#{} {} · {} · {}@{} · {}",
+        "#{} {}, {}, {}@{}, {}",
         run.number,
         run.workflow_name.style(theme::strong()),
         status_word(&run.status).style(status_style(&run.status)),
@@ -240,7 +240,7 @@ pub async fn wait(client: &ApiClient, run_id: &str, timeout: u64, format: Format
         let mut body = serde_json::json!({ "run": answer.raw["run"], "ended": ended });
         if !ended {
             body["hint"] = format!(
-                "Still running: run `fundaia workflows wait {}` again.",
+                "Still running. Run `fundaia workflows wait {}` again.",
                 run.id
             )
             .into();
@@ -255,7 +255,7 @@ pub async fn wait(client: &ApiClient, run_id: &str, timeout: u64, format: Format
             println!();
             println!(
                 "{}",
-                format!("Final de «{}»:", job.name).style(theme::muted())
+                format!("Las últimas líneas de \"{}\".", job.name).style(theme::muted())
             );
             let mut out = output::Lines::lock();
             for line in tail.iter().skip(tail.len().saturating_sub(20)) {
@@ -267,7 +267,7 @@ pub async fn wait(client: &ApiClient, run_id: &str, timeout: u64, format: Format
 
     if !ended {
         bail!(
-            "run #{} is still {} after {timeout}s: `fundaia workflows wait {}` again",
+            "run #{} is still {} after {timeout}s, so run `fundaia workflows wait {}` again",
             run.number,
             run.status,
             run.id
@@ -301,7 +301,7 @@ fn waiting_line(run: &WorkflowRun, waited_millis: i64) -> String {
         .filter(|job| !is_pending(&job.status))
         .count();
     format!(
-        "  {} #{} {} · {} · {done}/{} jobs · {}",
+        "  {} #{} {}, {}, {done}/{} jobs, {}",
         theme::PENDING.style(theme::accent()),
         run.number,
         sanitise::plain(&run.workflow_name),
@@ -335,7 +335,7 @@ pub async fn stats(
         "inestable",
     ]);
     for stat in &answer.body.stats {
-        let last = stat.last_status.as_deref().unwrap_or("—");
+        let last = stat.last_status.as_deref().unwrap_or("");
         table.push(vec![
             Cell::plain(&stat.name),
             Cell::plain(stat.runs.to_string()),
@@ -344,7 +344,7 @@ pub async fn stats(
             Cell::plain(seconds(stat.slowest_seconds)),
             Cell::styled(status_word(last), status_style(last)),
             match stat.failing_streak {
-                0 => Cell::plain("—"),
+                0 => Cell::plain(""),
                 streak => Cell::styled(format!("{streak} en rojo"), theme::danger()),
             },
             if stat.flaky {
@@ -359,14 +359,11 @@ pub async fn stats(
 }
 
 fn percent(rate: Option<f64>) -> String {
-    rate.map_or_else(|| "—".to_owned(), |rate| format!("{:.0}%", rate * 100.0))
+    rate.map_or_else(String::new, |rate| format!("{:.0}%", rate * 100.0))
 }
 
 fn seconds(value: Option<f64>) -> String {
-    value.map_or_else(
-        || "—".to_owned(),
-        |value| format_millis((value * 1000.0) as i64),
-    )
+    value.map_or_else(String::new, |value| format_millis((value * 1000.0) as i64))
 }
 
 fn steps_summary(job: &WorkflowJob) -> String {
@@ -376,7 +373,7 @@ fn steps_summary(job: &WorkflowJob) -> String {
         .filter(|step| step.status == "succeeded")
         .count();
     match job.steps.iter().find(|step| step.status == "failed") {
-        Some(failed) => format!("{done}/{} · falló «{}»", job.steps.len(), failed.name),
+        Some(failed) => format!("{done}/{}, falló \"{}\"", job.steps.len(), failed.name),
         None => format!("{done}/{}", job.steps.len()),
     }
 }
@@ -425,7 +422,7 @@ pub async fn rerun(client: &ApiClient, run_id: &str, format: Format) -> Result<(
         return Ok(());
     }
     println!(
-        "Ejecución #{} en cola: fundaia workflows show {}",
+        "Ejecución #{} en cola. Síguela con fundaia workflows show {}",
         run.number, run.id
     );
     Ok(())
@@ -498,7 +495,7 @@ mod tests {
 
     #[test]
     fn it_should_print_no_rate_for_a_workflow_that_never_finished() {
-        assert_eq!(percent(None), "—");
+        assert_eq!(percent(None), "");
     }
 
     #[test]

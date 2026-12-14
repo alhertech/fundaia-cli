@@ -44,7 +44,7 @@ pub async fn request_repository_access(
     println!();
     println!(
         "  {}",
-        "ese enlace concede el acceso: trátalo como una credencial. El servicio se despliega solo en cuanto lo autorice."
+        "ese enlace concede el acceso, así que trátalo como una credencial. El servicio se despliega solo en cuanto lo autorice."
             .style(theme::muted())
     );
     Ok(())
@@ -119,12 +119,12 @@ pub async fn seal_variable(
     }
 
     if variable.kind == "reference" {
-        bail!("`{key}` es una referencia: no guarda ningún valor propio. Sella la variable a la que apunta.");
+        bail!("`{key}` es una referencia y no guarda ningún valor propio. Sella la variable a la que apunta.");
     }
 
     if confirmation != Some(key) {
         return Err(Refused::invalid(format!(
-            "escribe `--confirm {key}` para sellarla: dejará de poder verse y de poder cambiarse, y no se deshace"
+            "escribe `--confirm {key}` para sellarla. Dejará de poder verse y de poder cambiarse, y no se deshace"
         ))
         .into());
     }
@@ -304,7 +304,7 @@ pub async fn stop(
 
     client.stop(&service.id).await?;
     println!(
-        "  {} {} parado — despertará con la siguiente petición",
+        "  {} {} parado, y despertará con la siguiente petición",
         theme::CHECK.style(theme::success()),
         service.name.style(theme::strong()),
     );
@@ -345,7 +345,7 @@ pub async fn create_service(
         (None, None, Some(_), false) => "template",
         (None, None, None, true) => "upload",
         (None, None, None, false) => {
-            bail!("say where it comes from: --repo, --image, --template or --upload")
+            bail!("say where it comes from with --repo, --image, --template or --upload")
         }
         _ => bail!("--repo, --image, --template and --upload are alternatives, not a set"),
     };
@@ -427,16 +427,16 @@ pub async fn create_service(
         theme::ARROW.style(theme::muted()),
         if request.upload {
             format!(
-                "sin código todavía — `fundaia up {} {}` desde el directorio del proyecto",
+                "sin código todavía. Súbelo con `fundaia up {} {}` desde el directorio del proyecto",
                 project.name, request.name
             )
         } else if request.no_deploy {
             format!(
-                "sin desplegar — `fundaia deploy {} {}` cuando lo quieras",
+                "sin desplegar. Despliégalo con `fundaia deploy {} {}` cuando quieras",
                 project.name, request.name
             )
         } else {
-            format!("desplegando — `fundaia watch {}` para verlo", project.name)
+            format!("desplegando. Míralo con `fundaia watch {}`", project.name)
         },
     );
 
@@ -450,9 +450,9 @@ fn explain_template_refusal(error: anyhow::Error, key: &str) -> anyhow::Error {
 
     if api.code == "not_found" {
         return error.context(format!(
-            "el componente `{key}` no está disponible: o no existe en esta instancia, \
-             o esta cuenta no puede añadirlo — `fundaia templates` lista los que \
-             sí puede crear"
+            "el componente `{key}` no está disponible, porque no existe en esta \
+             instancia o esta cuenta no puede añadirlo. `fundaia templates` lista \
+             los que sí puede crear"
         ));
     }
 
@@ -465,7 +465,7 @@ fn explain_template_refusal(error: anyhow::Error, key: &str) -> anyhow::Error {
 
 fn needs_setup_token(key: &str) -> String {
     format!(
-        "el componente `{key}` gasta tu propia suscripción de Claude: pásale el token \
+        "el componente `{key}` gasta tu propia suscripción de Claude, así que pásale el token \
          que imprime `claude setup-token` con --setup-token"
     )
 }
@@ -502,7 +502,7 @@ async fn ask_setup_token(client: &ApiClient, key: &str, format: Format) -> Resul
     let token = rpassword::read_password().context("no se pudo leer el token del teclado")?;
     let token = token.trim().to_owned();
     if token.is_empty() {
-        bail!("sin token no se puede crear el componente `{key}`: pásalo con --setup-token o vuelve a intentarlo");
+        bail!("sin token no se puede crear el componente `{key}`. Pásalo con --setup-token o vuelve a intentarlo");
     }
 
     Ok(Some(token))
@@ -530,7 +530,7 @@ pub async fn agent(
 
     if changed {
         println!(
-            "  {} Agente {} configurado — el contenedor se reinicia para recogerlo",
+            "  {} Agente {} configurado. El contenedor se reinicia para recogerlo",
             theme::CHECK.style(theme::success()),
             service.name.style(theme::strong()),
         );
@@ -567,14 +567,14 @@ fn label_of(options: &[crate::api::models::ClaudeOption], id: &str) -> String {
     options
         .iter()
         .find(|one| one.id == id)
-        .map(|one| format!(" · {}", one.label))
+        .map(|one| format!(" ({})", one.label))
         .unwrap_or_default()
 }
 
 pub fn credential_word(configured: bool, sealed: bool) -> &'static str {
     match (configured, sealed) {
-        (false, _) => "ninguno — cada prompt fallará hasta que pegues uno",
-        (true, true) => "el del servidor, sellado: el contenedor lo recibe y nadie lo lee",
+        (false, _) => "ninguno, así que cada prompt fallará hasta que pegues uno",
+        (true, true) => "el del servidor, sellado, que el contenedor recibe y nadie lee",
         (true, false) => "propio, configurado",
     }
 }
@@ -646,9 +646,9 @@ pub async fn templates(client: &ApiClient, format: Format) -> Result<()> {
                     "      {} {}",
                     "--setup-token".style(theme::muted()),
                     if setup.token_optional {
-                        "no hace falta: tus componentes usan el del servidor"
+                        "no hace falta, porque tus componentes usan el del servidor"
                     } else {
-                        "obligatorio: lo imprime `claude setup-token`"
+                        "obligatorio, y lo imprime `claude setup-token`"
                     }
                     .style(theme::muted()),
                 );
@@ -734,7 +734,7 @@ pub async fn resize_volume(client: &ApiClient, volume_id: &str, gigabytes: u64) 
     );
     println!(
         "  {}",
-        "El contenedor sigue como estaba: es un tope, no un montaje. Se cobra lo que ocupa, no el tamaño."
+        "El contenedor sigue como estaba, porque es un tope, no un montaje. Se cobra lo que ocupa, no el tamaño."
             .style(theme::muted()),
     );
 
@@ -834,7 +834,7 @@ pub async fn take_backup(
 
     if backup.status == "failed" {
         bail!(
-            "la copia falló: {}",
+            "la copia falló ({})",
             backup
                 .failure_message
                 .unwrap_or_else(|| "sin motivo".to_owned())
@@ -842,7 +842,7 @@ pub async fn take_backup(
     }
 
     println!(
-        "  {} copia {} hecha · {} · {}",
+        "  {} copia {} hecha, {}, {}",
         theme::CHECK.style(theme::success()),
         backup.id.style(theme::strong()),
         backups::wording::method_long(backup.method),
@@ -851,7 +851,7 @@ pub async fn take_backup(
     for replica in backups::wording::replicas_of(&backup) {
         let state = backups::wording::replica_state(&replica);
         println!(
-            "  {} en Drive: {}",
+            "  {} réplica en Drive {}",
             theme::ARROW.style(theme::muted()),
             backups::wording::replica_mark(&replica, None)
                 .style(backups::wording::replica_style(state)),
@@ -885,7 +885,7 @@ pub async fn schedule_backups(
     }
 
     println!(
-        "  {} {} se copiará: {}",
+        "  {} {} se copiará ({})",
         theme::CHECK.style(theme::success()),
         service.name.style(theme::strong()),
         applied.join(", ").style(theme::strong()),
@@ -902,7 +902,7 @@ pub async fn lock_backup(client: &ApiClient, backup_id: &str, locked: bool) -> R
         theme::CHECK.style(theme::success()),
         backup.id.style(theme::strong()),
         if locked {
-            "guardada — la retención ya no la borrará"
+            "guardada, así que la retención ya no la borrará"
         } else {
             "vuelve a estar sujeta a la retención"
         },
@@ -944,7 +944,7 @@ pub async fn edit_service_config(
     );
     println!(
         "  {}",
-        "editada a mano — el formulario ya no la sobrescribe".style(theme::muted()),
+        "editada a mano, así que el formulario ya no la sobrescribe".style(theme::muted()),
     );
     Ok(())
 }
@@ -962,7 +962,7 @@ pub async fn decide_incident(
     }
 
     println!(
-        "  {} incidencia {} · {}",
+        "  {} incidencia {} ({})",
         theme::CHECK.style(theme::success()),
         incident.status,
         truncate(&incident.shape, 60)
@@ -982,7 +982,7 @@ pub async fn approve_deployment(
     }
 
     println!(
-        "  {} aprobado · despliegue #{} · sigue con `fundaia logs`",
+        "  {} aprobado, despliegue #{}; sigue con `fundaia logs`",
         theme::CHECK.style(theme::success()),
         deployment.number
     );
@@ -1001,7 +1001,7 @@ pub async fn reject_deployment(
     }
 
     println!(
-        "  {} rechazado · ese commit no se desplegará",
+        "  {} rechazado, así que ese commit no se desplegará",
         theme::CHECK.style(theme::success())
     );
     Ok(())
@@ -1015,7 +1015,7 @@ pub async fn fix_incident(client: &ApiClient, incident_id: &str, format: Format)
     }
 
     println!(
-        "  {} arreglando · {} · sigue con `fundaia autofix`",
+        "  {} arreglando ({}); sigue con `fundaia autofix`",
         theme::CHECK.style(theme::success()),
         run.id
     );

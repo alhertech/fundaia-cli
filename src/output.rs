@@ -70,7 +70,7 @@ impl Lines {
 
 fn written(outcome: std::io::Result<()>) {
     if let Err(error) = outcome {
-        panic!("failed printing to stdout: {error}");
+        panic!("failed printing to stdout ({error})");
     }
 }
 

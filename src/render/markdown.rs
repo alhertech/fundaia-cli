@@ -18,7 +18,7 @@ fn line(raw: &str) -> String {
     }
 
     if let Some(item) = raw.strip_prefix("- ") {
-        return format!("  {} {}", "·".style(theme::accent()), inline(item));
+        return format!("  {} {}", "•".style(theme::accent()), inline(item));
     }
 
     format!("  {}", inline(raw))
@@ -106,7 +106,7 @@ mod tests {
 
     #[test]
     fn it_should_draw_a_bullet_for_a_list_item() {
-        assert_eq!(plain("- Algo"), "  · Algo");
+        assert_eq!(plain("- Algo"), "  • Algo");
     }
 
     #[test]

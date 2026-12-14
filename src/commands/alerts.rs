@@ -54,9 +54,7 @@ pub async fn list(client: &ApiClient, project_reference: &str, format: Format) -
         table.push(vec![
             Cell::styled(sanitise::plain(&alert.name), theme::strong()),
             state_cell(alert),
-            Cell::plain(sanitise::plain(
-                alert.service.name.as_deref().unwrap_or("—"),
-            )),
+            Cell::plain(sanitise::plain(alert.service.name.as_deref().unwrap_or(""))),
             Cell::styled(sanitise::plain(&alert.description), theme::muted()),
             Cell::styled(last_fired(alert), theme::muted()),
         ]);
@@ -81,7 +79,7 @@ pub async fn add(client: &ApiClient, draft: AlertDraft<'_>, format: Format) -> R
 
     let alert = &answer.body.alert;
     println!(
-        "  {} {} vigila {}: {}",
+        "  {} {} vigila {} y avisa con {}",
         theme::CHECK.style(theme::success()),
         sanitise::plain(&alert.name).style(theme::strong()),
         sanitise::plain(&service.name),
@@ -100,7 +98,7 @@ pub async fn edit(
     let body = change_body(&change);
     if body.as_object().is_none_or(Map::is_empty) {
         return Err(exit::Refused::invalid(
-            "nada que cambiar: usa --name, --pattern, --regex, --substring, --threshold, --minutes, --min-requests o --cooldown",
+            "nada que cambiar. Usa --name, --pattern, --regex, --substring, --threshold, --minutes, --min-requests o --cooldown",
         )
         .into());
     }
@@ -113,7 +111,7 @@ pub async fn edit(
 
     let alert = &answer.body.alert;
     println!(
-        "  {} {}: {}",
+        "  {} {} avisa ahora con {}",
         theme::CHECK.style(theme::success()),
         sanitise::plain(&alert.name).style(theme::strong()),
         sanitise::plain(&alert.description).style(theme::muted()),

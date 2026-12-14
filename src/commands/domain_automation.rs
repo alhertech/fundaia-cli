@@ -63,7 +63,7 @@ pub fn outcome_lines(automation: &DnsAutomation, domain: &Domain, replaced: bool
         let why = record
             .reason
             .as_deref()
-            .map(|reason| format!("sin cambios: {}", sanitise::plain(reason)))
+            .map(|reason| format!("sin cambios. {}", sanitise::plain(reason)))
             .unwrap_or_else(|| "sin cambios".to_owned());
         lines.push(record_line(
             theme::SKIP.style(theme::muted()).to_string(),
@@ -112,7 +112,7 @@ fn conflict_advice(domain: &Domain) -> Vec<String> {
             host.style(theme::strong())
         ),
         format!(
-            "    Para que apunte aquí: {}",
+            "    Para que apunte aquí, usa {}",
             format!(
                 "fundaia domains automate {} --replace",
                 sanitise::plain(&domain.id)
@@ -132,7 +132,7 @@ fn conflict_advice(domain: &Domain) -> Vec<String> {
 pub fn no_connection_lines(domain: &Domain) -> Vec<String> {
     vec![
         format!(
-            "  {} Ninguna de tus conexiones de DNS llega a la zona de {}: los registros no se han creado.",
+            "  {} Ninguna de tus conexiones de DNS llega a la zona de {}, así que los registros no se han creado.",
             "!".style(theme::warning()),
             sanitise::plain(&domain.host).style(theme::strong())
         ),
@@ -198,7 +198,7 @@ mod tests {
 
     #[test]
     fn it_should_say_why_a_record_was_left_as_it_was() {
-        assert!(rendered(&clean(), false).contains("sin cambios: Ya estaba"));
+        assert!(rendered(&clean(), false).contains("sin cambios. Ya estaba"));
     }
 
     #[test]

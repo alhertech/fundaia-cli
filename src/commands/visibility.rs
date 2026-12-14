@@ -5,6 +5,7 @@ use crate::api::client::ApiClient;
 use crate::api::models::{FeedDeployment, StatusPageAnswer, StatusPageChange};
 use crate::commands::status;
 use crate::output::Format;
+use crate::render::number;
 use crate::render::pipeline;
 use crate::render::sanitise;
 use crate::render::table::{Cell, Table};
@@ -20,10 +21,9 @@ pub fn feed_scope(active: bool, failed: bool) -> &'static str {
 }
 
 fn duration_word(seconds: Option<u64>) -> String {
-    seconds.map_or_else(
-        || "—".to_owned(),
-        |seconds| time::format_millis((seconds * 1_000) as i64),
-    )
+    seconds.map_or_else(String::new, |seconds| {
+        time::format_millis((seconds * 1_000) as i64)
+    })
 }
 
 fn where_of(deployment: &FeedDeployment) -> String {
@@ -31,7 +31,7 @@ fn where_of(deployment: &FeedDeployment) -> String {
         return format!("{}/{}", deployment.project.slug, deployment.service.name);
     }
     format!(
-        "{}/{} · {}",
+        "{}/{} ({})",
         deployment.project.slug, deployment.service.name, deployment.environment.slug
     )
 }
@@ -76,13 +76,13 @@ pub async fn deployments(
                 deployment
                     .author
                     .as_ref()
-                    .map_or_else(|| "—".to_owned(), |author| author.display_name.clone()),
+                    .map_or_else(String::new, |author| author.display_name.clone()),
             ),
             Cell::styled(
                 deployment
                     .commit_sha
                     .as_deref()
-                    .map_or_else(|| "—".to_owned(), |sha| sha.chars().take(7).collect()),
+                    .map_or_else(String::new, |sha| sha.chars().take(7).collect()),
                 theme::muted(),
             ),
             Cell::plain(duration_word(deployment.duration_seconds)),
@@ -171,7 +171,10 @@ fn health_style(status: &str) -> owo_colors::Style {
 }
 
 fn uptime_word(percent: Option<f64>) -> String {
-    percent.map_or_else(|| "sin datos".to_owned(), |value| format!("{value:.2} %"))
+    percent.map_or_else(
+        || "sin datos".to_owned(),
+        |value| format!("{} %", number::decimal(value, 2)),
+    )
 }
 
 fn print_status_page(answer: &StatusPageAnswer, slug: &str) {
@@ -199,13 +202,13 @@ fn print_status_page(answer: &StatusPageAnswer, slug: &str) {
     };
     match view.level.as_deref() {
         Some(level) => println!(
-            "  {} · {} en {} días",
+            "  {} ({} en {} días)",
             status::level_word(level).style(status::level_style(level)),
             uptime_word(view.uptime_percent),
             view.window_days.unwrap_or(90)
         ),
         None => println!(
-            "  {} · {} en {} días",
+            "  {} ({} en {} días)",
             health_word(&view.status).style(health_style(&view.status)),
             uptime_word(view.uptime_percent),
             view.window_days.unwrap_or(90)
@@ -221,7 +224,7 @@ fn print_status_page(answer: &StatusPageAnswer, slug: &str) {
         .filter(|one| one.phase != "completed")
     {
         println!(
-            "  {} {} · {} → {}",
+            "  {} {}: {} → {}",
             status::phase_word(&maintenance.phase).style(theme::info()),
             sanitise::plain(&maintenance.title).style(theme::strong()),
             time::when(&maintenance.starts_at),

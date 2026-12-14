@@ -119,7 +119,7 @@ pub async fn show(
         Some(heartbeat) => {
             if let Some(hint) = &heartbeat.token_hint {
                 println!(
-                    "  {} …/api/infra/ping/{} (solo se ve al crearla: fundaia monitors rotate)",
+                    "  {} …/api/infra/ping/{} (solo se ve al crearla, y fundaia monitors rotate da otra)",
                     "dirección".style(theme::muted()),
                     sanitise::plain(hint)
                 );
@@ -151,7 +151,7 @@ pub async fn show(
         }
         None => {
             println!(
-                "  {} {} · espera {} · {} fallos seguidos para darlo por caído",
+                "  {} {}, espera {}, {} fallos seguidos para darlo por caído",
                 "cada".style(theme::muted()),
                 seconds_word(monitor.interval_seconds),
                 sanitise::plain(&monitor.expected_status),
@@ -159,7 +159,7 @@ pub async fn show(
             );
             if let Some(keyword) = &monitor.keyword {
                 println!(
-                    "  {} «{}»",
+                    "  {} \"{}\"",
                     "debe contener".style(theme::muted()),
                     sanitise::plain(keyword)
                 );
@@ -167,7 +167,7 @@ pub async fn show(
         }
     }
     println!(
-        "  {} 24 h {} · 7 días {} · 30 días {}",
+        "  {} 24 h {}, 7 días {}, 30 días {}",
         "disponible".style(theme::muted()),
         percent_word(monitor.uptime.day),
         percent_word(monitor.uptime.week),
@@ -221,7 +221,7 @@ pub async fn add(client: &ApiClient, draft: MonitorDraft<'_>, format: Format) ->
     }
     if draft.service.is_none() == draft.url.is_none() {
         return Err(exit::Refused::invalid(
-            "di qué comprobar: un servicio, una dirección con --url o un cron con --heartbeat",
+            "di qué comprobar, que puede ser un servicio, una dirección con --url o un cron con --heartbeat",
         )
         .into());
     }
@@ -298,7 +298,7 @@ pub async fn rotate(
     }
 
     println!(
-        "  {} {} tiene una dirección nueva: la anterior ya no responde",
+        "  {} {} tiene una dirección nueva y la anterior ya no responde",
         theme::CHECK.style(theme::success()),
         sanitise::plain(&answer.body.monitor.name).style(theme::strong()),
     );
@@ -314,7 +314,7 @@ fn rotation_refusal(monitor: &Monitor, confirmation: Option<&str>) -> Option<Str
         return None;
     }
     Some(format!(
-        "la dirección de `{}` ya recibe avisos y dejará de funcionar: repite su nombre con --confirm {}",
+        "la dirección de `{}` ya recibe avisos y dejará de funcionar. Repite su nombre con --confirm {}",
         sanitise::plain(&monitor.name),
         shell_word(&monitor.name)
     ))
@@ -324,7 +324,7 @@ fn print_address(ping: &PingAddress) {
     println!();
     println!(
         "  {}",
-        "Guárdala ahora: no se vuelve a mostrar.".style(theme::warning())
+        "Guárdala ahora, porque no se vuelve a mostrar.".style(theme::warning())
     );
     println!("  {}", sanitise::plain(&ping.url).style(theme::accent()));
     println!();
@@ -343,19 +343,19 @@ fn print_address(ping: &PingAddress) {
 fn snippets_of(ping: &PingAddress) -> [(&'static str, &str); 4] {
     [
         (
-            "crontab (avisa si la tarea termina bien):",
+            "En crontab, avisa si la tarea termina bien.",
             ping.snippets.crontab.as_str(),
         ),
         (
-            "con el código de salida (0 va bien, otro cae al momento):",
+            "Con el código de salida, donde 0 va bien y otro cae al momento.",
             ping.snippets.outcome.as_str(),
         ),
         (
-            "con duración y las últimas líneas de la salida (bash):",
+            "Con duración y las últimas líneas de la salida (bash).",
             ping.snippets.measured.as_str(),
         ),
         (
-            "al final de un job de GitHub Actions:",
+            "Al final de un job de GitHub Actions.",
             ping.snippets.github_actions.as_str(),
         ),
     ]
@@ -373,7 +373,7 @@ pub async fn edit(
         .is_none_or(Map::is_empty)
     {
         return Err(exit::Refused::invalid(
-            "nada que cambiar: usa --name, --path, --url, --every, --timeout, --expect, --keyword, --failures, --wake, --cron, --zone o --grace",
+            "nada que cambiar. Usa --name, --path, --url, --every, --timeout, --expect, --keyword, --failures, --wake, --cron, --zone o --grace",
         )
         .into());
     }
@@ -462,7 +462,7 @@ pub async fn remove(
 
     if confirmation != Some(found.name.as_str()) {
         return Err(exit::Refused::invalid(format!(
-            "borrar el monitor `{}` se lleva su historia: repite su nombre con --confirm {}",
+            "borrar el monitor `{}` se lleva su historia. Repite su nombre con --confirm {}",
             sanitise::plain(&found.name),
             shell_word(&found.name)
         ))
@@ -505,7 +505,9 @@ pub fn parse_seconds(text: &str) -> Result<u32, String> {
         .ok()
         .and_then(|value| value.checked_mul(factor))
         .filter(|value| *value > 0)
-        .ok_or_else(|| format!("`{text}` no es una duración: 30s, 90, 5m, 2h, 1d"))
+        .ok_or_else(|| {
+            format!("`{text}` no es una duración. Escribe, por ejemplo, 30s, 90, 5m, 2h o 1d")
+        })
 }
 
 fn heartbeat_only_refusal(draft: &MonitorDraft<'_>) -> Option<&'static str> {
@@ -515,7 +517,7 @@ fn heartbeat_only_refusal(draft: &MonitorDraft<'_>) -> Option<&'static str> {
         || draft.task.is_some();
     if heartbeat_only && !draft.heartbeat {
         return Some(
-            "--cron, --zone, --grace y --task son de un monitor de cron: añade --heartbeat",
+            "--cron, --zone, --grace y --task son de un monitor de cron, así que añade --heartbeat",
         );
     }
     None
@@ -523,7 +525,7 @@ fn heartbeat_only_refusal(draft: &MonitorDraft<'_>) -> Option<&'static str> {
 
 fn heartbeat_refusal(draft: &MonitorDraft<'_>) -> Option<&'static str> {
     if draft.service.is_some() || draft.url.is_some() || draft.path.is_some() || draft.internal {
-        return Some("un monitor de cron no comprueba nada: espera el aviso de tu trabajo, sin servicio, --url ni --path");
+        return Some("un monitor de cron no comprueba nada, sino que espera el aviso de tu trabajo, sin servicio, --url ni --path");
     }
     if draft.timeout.is_some()
         || draft.expect.is_some()
@@ -531,16 +533,18 @@ fn heartbeat_refusal(draft: &MonitorDraft<'_>) -> Option<&'static str> {
         || draft.failures.is_some()
         || draft.wake
     {
-        return Some("--timeout, --expect, --keyword, --failures y --wake son de los monitores que comprueban: un cron tiene --every o --cron y --grace");
+        return Some("--timeout, --expect, --keyword, --failures y --wake son de los monitores que comprueban. Un cron tiene --every o --cron y --grace");
     }
     if draft.every.is_some() && draft.cron.is_some() {
         return Some("un monitor de cron espera cada cierto tiempo (--every) o según un cron (--cron), no las dos cosas");
     }
     if draft.zone.is_some() && draft.cron.is_none() {
-        return Some("--zone dice en qué zona se lee --cron: pásalos juntos");
+        return Some("--zone dice en qué zona se lee --cron, así que pásalos juntos");
     }
     if draft.every.is_none() && draft.cron.is_none() && draft.task.is_none() {
-        return Some("di cuándo debería avisar: --every 1h, --cron \"0 3 * * *\" o --task <tarea>");
+        return Some(
+            "di cuándo debería avisar, con --every 1h, --cron \"0 3 * * *\" o --task <tarea>",
+        );
     }
     None
 }
@@ -695,7 +699,7 @@ fn every_word(monitor: &Monitor) -> String {
             .schedule
             .as_deref()
             .map(sanitise::plain)
-            .unwrap_or_else(|| "—".to_owned()),
+            .unwrap_or_else(|| "sin horario".to_owned()),
         None => seconds_word(monitor.interval_seconds),
     }
 }
@@ -732,11 +736,7 @@ fn ping_row(ping: &MonitorPing) -> Vec<Cell> {
             theme::state_style(ping_tone(&ping.kind)),
         ),
         Cell::styled(when, theme::muted()),
-        Cell::plain(
-            ping.duration_millis
-                .map(duration_word)
-                .unwrap_or_else(|| "—".to_owned()),
-        ),
+        Cell::plain(ping.duration_millis.map(duration_word).unwrap_or_default()),
         Cell::styled(
             sanitise::plain(
                 ping.message
@@ -784,17 +784,13 @@ fn last_ping(monitor: &Monitor) -> String {
     let kind = heartbeat
         .last_ping_kind
         .as_deref()
-        .map(|kind| format!(" · {}", ping_word(kind)))
+        .map(|kind| format!(", {}", ping_word(kind)))
         .unwrap_or_default();
     let took = heartbeat
         .last_duration_millis
-        .map(|millis| format!(" · tardó {}", duration_word(millis)))
+        .map(|millis| format!(", tardó {}", duration_word(millis)))
         .unwrap_or_default();
-    let running = if heartbeat.running {
-        " · en marcha"
-    } else {
-        ""
-    };
+    let running = if heartbeat.running { ", en marcha" } else { "" };
     format!("{when}{kind}{took}{running}")
 }
 
@@ -808,7 +804,7 @@ pub fn seconds_word(seconds: u32) -> String {
 
 pub fn percent_word(value: Option<f64>) -> String {
     match value {
-        None => "—".to_owned(),
+        None => "sin datos".to_owned(),
         Some(percent) => format!(
             "{} %",
             format!("{percent:.2}")
@@ -826,7 +822,7 @@ fn last_check(monitor: &Monitor) -> String {
         .and_then(time::relative_time)
         .unwrap_or_else(|| "nunca".to_owned());
     match (monitor.last_status_code, monitor.last_response_millis) {
-        (Some(status), Some(millis)) => format!("{when} · {status} en {millis} ms"),
+        (Some(status), Some(millis)) => format!("{when}, {status} en {millis} ms"),
         _ => when,
     }
 }

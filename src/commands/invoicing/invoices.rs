@@ -21,7 +21,7 @@ pub struct InvoicesArgs {
     #[arg(long, value_name = "N", default_value_t = 20, value_parser = clap::value_parser!(u32).range(1..=100))]
     limit: u32,
 
-    /// Sigue desde donde acabó la página anterior: el valor que ella misma da.
+    /// Sigue desde donde acabó la página anterior, con el valor que ella misma da.
     #[arg(long, value_name = "CURSOR")]
     cursor: Option<String>,
 }
@@ -120,7 +120,7 @@ fn next_page_words(page: &InvoicesPage, workspace: Option<&str>) -> Option<Strin
         }
     });
     Some(format!(
-        "Hay más: fundaia billing invoices{named} --cursor {}",
+        "Hay más. Míralas con fundaia billing invoices{named} --cursor {}",
         sanitise::plain(cursor)
     ))
 }
@@ -281,7 +281,7 @@ mod tests {
         assert_eq!(
             next_page_words(&page(), Some("clinica-norte")),
             Some(
-                "Hay más: fundaia billing invoices --workspace clinica-norte --cursor fdc_1"
+                "Hay más. Míralas con fundaia billing invoices --workspace clinica-norte --cursor fdc_1"
                     .to_owned()
             )
         );
@@ -292,7 +292,7 @@ mod tests {
         assert_eq!(
             next_page_words(&page(), Some("Clínica Norte")),
             Some(
-                "Hay más: fundaia billing invoices --workspace \"Clínica Norte\" --cursor fdc_1"
+                "Hay más. Míralas con fundaia billing invoices --workspace \"Clínica Norte\" --cursor fdc_1"
                     .to_owned()
             )
         );

@@ -26,7 +26,7 @@ pub async fn run(
     let body = &answer.body;
     println!();
     println!(
-        "  {} {} en {} · {}",
+        "  {} {} en {} ({})",
         theme::ARROW.style(theme::accent()),
         verb(&body.action).style(theme::strong()),
         sanitise::plain(&body.environment.name).style(theme::strong()),
@@ -52,7 +52,7 @@ pub async fn run(
         println!(
             "  {}",
             format!(
-                "Sigue cada uno con: fundaia history {} <servicio>",
+                "Sigue cada uno con fundaia history {} <servicio>",
                 project.slug
             )
             .style(theme::muted()),
@@ -104,7 +104,7 @@ fn detail(row: &BulkRow) -> String {
     match (&row.deployment, &row.reason) {
         (Some(deployment), _) => format!("despliegue #{}", deployment.number),
         (None, Some(reason)) => sanitise::plain(reason),
-        (None, None) => "—".to_owned(),
+        (None, None) => String::new(),
     }
 }
 

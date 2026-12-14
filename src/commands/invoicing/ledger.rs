@@ -16,7 +16,7 @@ const ERROR_WIDTH: usize = 60;
 
 #[derive(Args)]
 pub struct LedgerArgs {
-    /// El año fiscal, en hora de Madrid: 2026.
+    /// El año fiscal en hora de Madrid, como 2026.
     #[arg(long, value_name = "AÑO", value_parser = clap::value_parser!(u16).range(2000..=9999))]
     year: u16,
 
@@ -79,7 +79,7 @@ fn print_ledger(period: LedgerPeriod, ledger: &Ledger) {
 
 fn period_words(period: LedgerPeriod) -> String {
     match period.quarter {
-        Some(quarter) => format!("Registro {} · T{quarter}", period.year),
+        Some(quarter) => format!("Registro {}, T{quarter}", period.year),
         None => format!("Registro {}", period.year),
     }
 }
@@ -137,10 +137,10 @@ fn treatment_table(totals: &LedgerTotals) -> Table {
 fn delivery_words(ledger: &Ledger) -> String {
     let stuck = ledger.stuck_jobs.len();
     match (ledger.pending_jobs, stuck) {
-        (0, 0) => "Entrega al día: todo archivado, enviado y publicado.".to_owned(),
-        (pending, 0) => format!("Entrega: {} en cola.", tasks_words(pending)),
+        (0, 0) => "Entrega al día, con todo archivado, enviado y publicado.".to_owned(),
+        (pending, 0) => format!("En la entrega hay {} en cola.", tasks_words(pending)),
         (pending, stuck) => format!(
-            "Entrega: {} en cola, {}.",
+            "En la entrega hay {} en cola, {}.",
             tasks_words(pending),
             stuck_words(stuck)
         ),
@@ -181,14 +181,13 @@ fn stuck_table(jobs: &[StuckJob]) -> Table {
             Cell::plain(
                 job.document_number
                     .as_deref()
-                    .map_or_else(|| "—".to_owned(), sanitise::plain),
+                    .map_or_else(String::new, sanitise::plain),
             ),
             Cell::plain(job.attempts.to_string()),
             Cell::styled(
-                job.last_error.as_deref().map_or_else(
-                    || "—".to_owned(),
-                    |error| truncate(&sanitise::plain(error), ERROR_WIDTH),
-                ),
+                job.last_error.as_deref().map_or_else(String::new, |error| {
+                    truncate(&sanitise::plain(error), ERROR_WIDTH)
+                }),
                 theme::danger(),
             ),
         ]);
@@ -306,7 +305,7 @@ mod tests {
                 year: 2026,
                 quarter: Some(4),
             }),
-            "Registro 2026 · T4"
+            "Registro 2026, T4"
         );
     }
 
@@ -348,7 +347,7 @@ mod tests {
     fn it_should_say_how_many_delivery_tasks_are_queued_and_stuck() {
         assert_eq!(
             delivery_words(&ledger()),
-            "Entrega: 2 tareas en cola, 1 atascada."
+            "En la entrega hay 2 tareas en cola, 1 atascada."
         );
     }
 
@@ -356,7 +355,7 @@ mod tests {
     fn it_should_say_delivery_is_up_to_date_with_nothing_pending() {
         assert_eq!(
             delivery_words(&Ledger::default()),
-            "Entrega al día: todo archivado, enviado y publicado."
+            "Entrega al día, con todo archivado, enviado y publicado."
         );
     }
 

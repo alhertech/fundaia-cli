@@ -157,7 +157,7 @@ pub async fn allow(
     {
         Some(list) => {
             println!(
-                "  {} {} solo deja entrar a {}:",
+                "  {} {} solo deja entrar a {}.",
                 if request.list {
                     theme::ARROW.style(theme::accent()).to_string()
                 } else {
@@ -180,7 +180,7 @@ pub async fn allow(
             );
         }
         None => println!(
-            "  {} {} deja entrar a cualquiera: no tiene lista de direcciones IP",
+            "  {} {} deja entrar a cualquiera porque no tiene lista de direcciones IP",
             theme::CHECK.style(theme::success()),
             name.style(theme::strong()),
         ),
@@ -255,7 +255,7 @@ pub fn rate_of(text: &str) -> Result<Option<u32>> {
     match number.parse::<u32>() {
         Ok(per_minute) if (1..=100_000).contains(&per_minute) => Ok(Some(per_minute)),
         _ => Err(exit::Refused::invalid(format!(
-            "`{}` no es un límite: escribe cuántas peticiones por minuto (600/min, de 1 a 100000) u off",
+            "`{}` no es un límite. Escribe cuántas peticiones por minuto (600/min, de 1 a 100000) u off",
             sanitise::plain(text)
         ))
         .into()),
@@ -278,7 +278,7 @@ fn read_password(format: Format) -> Result<String> {
 
     let password = password.trim_end_matches(['\r', '\n']).to_owned();
     if password.is_empty() {
-        bail!("sin contraseña no se protege nada: pásala con --password, FUNDAIA_SERVICE_PASSWORD o por la entrada");
+        bail!("sin contraseña no se protege nada. Pásala con --password, FUNDAIA_SERVICE_PASSWORD o por la entrada");
     }
     Ok(password)
 }

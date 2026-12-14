@@ -28,7 +28,7 @@ enum AudiencesCommand {
     /// Las audiencias del proyecto, con cuántos contactos y suscritos tienen.
     List,
 
-    /// Crea una audiencia: una lista de contactos a la que mandar difusiones.
+    /// Crea una audiencia, es decir, una lista de contactos a la que mandar difusiones.
     Create {
         #[arg(value_name = "NOMBRE")]
         name: String,
@@ -59,7 +59,7 @@ enum AudiencesCommand {
 
 #[derive(Args)]
 pub struct ContactsArgs {
-    /// La audiencia: su nombre o su id.
+    /// La audiencia, por su nombre o su id.
     #[arg(value_name = "AUDIENCIA")]
     audience: String,
 
@@ -102,7 +102,7 @@ enum ContactsCommand {
         confirm: Option<String>,
     },
 
-    /// Importa un CSV: una columna email (o correo) y, si están, first_name
+    /// Importa un CSV con una columna email (o correo) y, si están, first_name
     /// (nombre), last_name (apellidos) y unsubscribed (baja); sin cabecera, en
     /// ese orden. Crea los nuevos y pone al día el nombre de los que ya estaban.
     Import {
@@ -124,7 +124,7 @@ struct ContactAddArgs {
     #[arg(long = "last-name", value_name = "APELLIDOS")]
     last_name: Option<String>,
 
-    /// Añádelo dado de baja: está, pero no recibe difusiones.
+    /// Añádelo dado de baja. Está en la audiencia, pero no recibe difusiones.
     #[arg(long)]
     unsubscribed: bool,
 
@@ -159,7 +159,7 @@ struct ContactUpdateArgs {
     #[arg(long)]
     subscribed: bool,
 
-    /// Sus propiedades, todas: sustituyen a las que tiene.
+    /// Sus propiedades, todas, que sustituyen a las que tiene.
     #[arg(long = "property", value_name = "CLAVE=VALOR")]
     properties: Vec<String>,
 }
@@ -229,7 +229,7 @@ fn contact_name(contact: &EmailContact) -> String {
 
 fn import_lines(result: &ContactImport) -> Vec<String> {
     let mut lines = vec![format!(
-        "{} nuevos · {} actualizados · {} sin importar",
+        "{} nuevos, {} actualizados, {} sin importar",
         grouped(result.created),
         grouped(result.updated),
         result.skipped.len()
@@ -266,7 +266,9 @@ pub async fn audiences(
                     Cell::styled(time::when(&audience.created_at), theme::muted()),
                 ]);
             }
-            table.print_or("  Ninguna audiencia todavía: fundaia email audiences create <nombre>");
+            table.print_or(
+                "  Ninguna audiencia todavía. Crea una con fundaia email audiences create <nombre>",
+            );
             Ok(())
         }
         Some(AudiencesCommand::Create { name }) => {
@@ -278,7 +280,7 @@ pub async fn audiences(
             }
             let audience = &answer.body.audience;
             done(&format!(
-                "audiencia {} creada · {}",
+                "audiencia {} creada ({})",
                 sanitise::plain(&audience.name).style(theme::strong()),
                 audience.id.style(theme::muted())
             ));
@@ -308,7 +310,7 @@ pub async fn audiences(
                 confirm.as_deref(),
                 &[&found.name, &found.id],
                 format!(
-                    "borrar `{}` se lleva sus {} contactos y no se deshace: repite su nombre con --confirm {}",
+                    "borrar `{}` se lleva sus {} contactos y no se deshace. Repite su nombre con --confirm {}",
                     found.name, found.contacts, found.name
                 ),
             )?;
@@ -365,7 +367,7 @@ pub async fn contacts(
             let body = contact_update_body(&update)?;
             if body.as_object().is_none_or(Map::is_empty) {
                 return Err(Refused::invalid(
-                    "nada que cambiar: usa --email, --first-name, --last-name, --unsubscribed, --subscribed o --property",
+                    "nada que cambiar. Usa --email, --first-name, --last-name, --unsubscribed, --subscribed o --property",
                 )
                 .into());
             }
@@ -395,7 +397,7 @@ pub async fn contacts(
                 typed,
                 &[reference],
                 format!(
-                    "borrar a `{reference}` de {} no se deshace: repítelo con --confirm {reference}",
+                    "borrar a `{reference}` de {} no se deshace. Repítelo con --confirm {reference}",
                     audience.name
                 ),
             )?;
@@ -461,14 +463,14 @@ async fn list(
         ]);
     }
     table.print_or(format_args!(
-        "  {} no tiene contactos: fundaia email contacts {} add <dirección>",
+        "  {} no tiene contactos. Añade uno con fundaia email contacts {} add <dirección>",
         sanitise::plain(&audience.name),
         audience.id
     ));
     let shown = u32::try_from(answer.body.contacts.len()).unwrap_or(u32::MAX);
     if shown > 0 && shown == page.limit.unwrap_or(DEFAULT_CONTACTS) {
         hint(&format!(
-            "siguientes: fundaia email contacts {} list --offset {}",
+            "Los siguientes se ven con fundaia email contacts {} list --offset {}",
             audience.id,
             page.offset.unwrap_or(0) + shown
         ));
@@ -521,7 +523,7 @@ mod tests {
         assert_eq!(
             import_lines(&result),
             [
-                "1200 nuevos · 3 actualizados · 1 sin importar",
+                "1200 nuevos, 3 actualizados, 1 sin importar",
                 "línea 7: La dirección no es válida"
             ]
         );

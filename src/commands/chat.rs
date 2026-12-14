@@ -192,7 +192,7 @@ pub fn message_block(message: &ChatMessage, people: &[TeamPerson], indent: &str)
     let mut lines = vec![format!(
         "{indent}{}  {}",
         author.style(theme::strong()),
-        meta.join(" · ").style(theme::muted()),
+        meta.join(", ").style(theme::muted()),
     )];
 
     if message.deleted {
@@ -230,7 +230,7 @@ pub fn message_block(message: &ChatMessage, people: &[TeamPerson], indent: &str)
     if message.reply_count > 0 {
         footer.push(
             format!(
-                "{} · fundaia chat read --thread {}",
+                "{} (fundaia chat read --thread {})",
                 replies_word(message.reply_count),
                 message.id
             )
@@ -239,7 +239,7 @@ pub fn message_block(message: &ChatMessage, people: &[TeamPerson], indent: &str)
         );
     }
     if !footer.is_empty() {
-        lines.push(format!("{indent}  {}", footer.join("  ·  ")));
+        lines.push(format!("{indent}  {}", footer.join(", ")));
     }
     lines
 }
@@ -261,7 +261,7 @@ pub fn unread_words(unread: u32, mentions: u32) -> String {
     if words.is_empty() {
         "al día".to_owned()
     } else {
-        words.join(" · ")
+        words.join(", ")
     }
 }
 
@@ -340,7 +340,7 @@ pub async fn inbox(client: &ApiClient, format: Format) -> Result<()> {
             println!(
                 "    {}",
                 format!(
-                    "{} · #{}",
+                    "{}, #{}",
                     sanitise::plain(message.project_name.as_deref().unwrap_or("")),
                     sanitise::plain(message.channel_name.as_deref().unwrap_or("")),
                 )
@@ -397,7 +397,11 @@ pub async fn channels(client: &ApiClient, project: Option<&str>, format: Format)
             })
             .collect();
         println!();
-        println!("  {} {}", "Equipo:".style(theme::muted()), names.join(", "));
+        println!(
+            "  {} {}",
+            "En el equipo están".style(theme::muted()),
+            names.join(", ")
+        );
     }
     println!();
     Ok(())
@@ -460,7 +464,7 @@ pub async fn read(client: &ApiClient, request: &ReadRequest<'_>, format: Format)
     if page.has_more {
         if let Some(first) = page.messages.first() {
             notes.push(format!(
-                "más antiguos: fundaia chat read {} --before {}",
+                "más antiguos con fundaia chat read {} --before {}",
                 page.channel.name, first.id
             ));
         }
@@ -472,7 +476,7 @@ pub async fn read(client: &ApiClient, request: &ReadRequest<'_>, format: Format)
         notes.push("marcado como leído".to_owned());
     }
     if !notes.is_empty() {
-        println!("  {}", notes.join(" · ").style(theme::muted()));
+        println!("  {}", notes.join(", ").style(theme::muted()));
     }
     Ok(())
 }
@@ -515,7 +519,11 @@ async fn read_thread(
     println!();
     println!(
         "  {}",
-        format!("responder: fundaia chat send --thread {} …", thread.root.id).style(theme::muted())
+        format!(
+            "responde con fundaia chat send --thread {} …",
+            thread.root.id
+        )
+        .style(theme::muted())
     );
     Ok(())
 }
@@ -561,7 +569,7 @@ pub async fn send(client: &ApiClient, outgoing: &Outgoing<'_>, format: Format) -
         format!("en #{}", sanitise::plain(channel_name))
     };
     println!(
-        "  {} enviado {place} · {}",
+        "  {} enviado {place} ({})",
         theme::CHECK.style(theme::success()),
         answer.body.message.id.style(theme::muted()),
     );
@@ -570,7 +578,7 @@ pub async fn send(client: &ApiClient, outgoing: &Outgoing<'_>, format: Format) -
 
 fn print_changed(verb: &str, message: &ChatMessage) {
     println!(
-        "  {} {verb} · {}",
+        "  {} {verb} ({})",
         theme::CHECK.style(theme::success()),
         message.id.style(theme::muted()),
     );
@@ -604,7 +612,7 @@ pub fn deletion_refusal(message_id: &str, confirmation: Option<&str>) -> Option<
     let typed = confirmation.map(message_id_in);
     (typed.as_deref() != Some(message_id)).then(|| {
         format!(
-            "borrar un mensaje no se deshace (queda «mensaje borrado» en su sitio): repite su id con --confirm {message_id}"
+            "borrar un mensaje no se deshace (queda \"mensaje borrado\" en su sitio). Repite su id con --confirm {message_id}"
         )
     })
 }
@@ -649,7 +657,7 @@ pub async fn react(
         .iter()
         .any(|reaction| reaction.emoji == emoji.trim() && reaction.mine);
     println!(
-        "  {} {} {} · {}",
+        "  {} {} {} ({})",
         theme::CHECK.style(theme::success()),
         emoji.trim(),
         if mine { "puesta" } else { "quitada" },
@@ -710,7 +718,7 @@ pub async fn search(
     let found = &answer.body;
     if found.results.is_empty() {
         println!(
-            "  Nada en el chat de {} dice «{}».",
+            "  Nada en el chat de {} dice \"{}\".",
             project.name,
             sanitise::plain(wanted.trim())
         );
@@ -739,7 +747,7 @@ pub async fn search(
 
 fn print_channel(client: &ApiClient, verb: &str, channel: &ChatChannel) {
     println!(
-        "  {} #{} {verb} · avisa de {}",
+        "  {} #{} {verb}, avisa de {}",
         theme::CHECK.style(theme::success()),
         sanitise::plain(&channel.name).style(theme::strong()),
         announces_word(&channel.announces),
@@ -782,7 +790,7 @@ pub async fn edit_channel(
     let body = channel_change_body(change);
     if body.as_object().is_none_or(Map::is_empty) {
         return Err(Refused::invalid(
-            "nada que cambiar: usa --name, --topic, --announces, --archive o --restore",
+            "nada que cambiar. Usa --name, --topic, --announces, --archive o --restore",
         )
         .into());
     }
@@ -823,9 +831,9 @@ mod tests {
               "createdAt": "2026-07-30T10:00:00.000Z",
               "reactions": [ { "emoji": "🚀", "count": 2, "mine": true, "userIds": ["usr_1", "usr_2"] } ],
               "can": { "edit": true, "delete": true } },
-            { "id": "msg_3", "seq": 3, "channelId": "chn_1", "kind": "event", "body": "Nueva tarea T-1: Login con passkeys",
+            { "id": "msg_3", "seq": 3, "channelId": "chn_1", "kind": "event", "body": "Nueva tarea T-1 \"Login con passkeys\"",
               "author": null,
-              "event": { "type": "card-created", "tone": "info", "title": "Nueva tarea T-1: Login con passkeys",
+              "event": { "type": "card-created", "tone": "info", "title": "Nueva tarea T-1 \"Login con passkeys\"",
                   "detail": null, "path": "/p/prj_1/tablero/T-1", "serviceName": null, "serviceEnvironmentId": null,
                   "deploymentId": null, "deploymentNumber": null, "environment": null, "cardNumber": 1, "actorId": "usr_1" },
               "threadRootId": null, "replyCount": 0, "lastReplyAt": null, "pinned": false, "pinnedAt": null,
@@ -953,7 +961,7 @@ mod tests {
     #[test]
     fn it_should_show_the_event_s_title_as_its_text() {
         let block = theme::silenced(|| message_block(&page().messages[1], &[], "  "));
-        assert_eq!(block[1], "    ● Nueva tarea T-1: Login con passkeys");
+        assert_eq!(block[1], "    ● Nueva tarea T-1 \"Login con passkeys\"");
     }
 
     #[test]
@@ -966,7 +974,16 @@ mod tests {
     #[test]
     fn it_should_point_at_the_thread_of_a_message_with_replies() {
         let block = theme::silenced(|| message_block(&page().messages[0], &[], "  "));
-        assert!(block[2].ends_with("1 respuesta · fundaia chat read --thread msg_1"));
+        assert!(block[2].ends_with("1 respuesta (fundaia chat read --thread msg_1)"));
+    }
+
+    #[test]
+    fn it_should_join_the_reactions_and_the_replies_with_a_comma() {
+        let block = theme::silenced(|| message_block(&page().messages[0], &[], "  "));
+        assert_eq!(
+            block[2],
+            "    🚀 2, 1 respuesta (fundaia chat read --thread msg_1)"
+        );
     }
 
     #[test]
@@ -1012,7 +1029,7 @@ mod tests {
 
     #[test]
     fn it_should_say_how_many_are_unread_and_how_many_mention_you() {
-        assert_eq!(unread_words(4, 1), "4 sin leer · 1 mención");
+        assert_eq!(unread_words(4, 1), "4 sin leer, 1 mención");
     }
 
     #[test]

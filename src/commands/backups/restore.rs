@@ -52,7 +52,7 @@ pub fn admission(backup: &Backup, mode: RestoreMode) -> Result<Admission, Refuse
     }
     match restorable.map(|restorable| restorable.in_place) {
         Some(InPlaceRestore::Unavailable) => Err(Refused::invalid(format!(
-            "{} ya no se puede restaurar: falta el archivo en el servidor y en el remoto",
+            "{} ya no se puede restaurar porque falta el archivo en el servidor y en el remoto",
             backup.id
         ))),
         Some(InPlaceRestore::NoDowntime) => Ok(Admission::NoDowntime),
@@ -65,7 +65,7 @@ pub fn confirmed(subject: &str, confirmation: Option<&str>, why: &str) -> Result
         return Ok(());
     }
     Err(Refused::invalid(format!(
-        "escribe `--confirm {subject}` para seguir: {why}"
+        "escribe `--confirm {subject}` para seguir, porque {why}"
     )))
 }
 
@@ -145,7 +145,7 @@ fn print_admission(backup: &Backup, admitted: Admission, new_environment: Option
     println!();
     match admitted {
         Admission::NoDowntime => println!(
-            "  {} Restaurando {} encima de la base, sin cortar el servicio: las consultas esperan unos segundos mientras cambia.",
+            "  {} Restaurando {} encima de la base, sin cortar el servicio, aunque las consultas esperan unos segundos mientras cambia.",
             theme::ARROW.style(theme::accent()),
             backup.id.style(theme::strong()),
         ),
@@ -188,7 +188,7 @@ fn print_outcome(restore: &Restore, new_environment: Option<&str>) {
                 println!(
                     "  {}",
                     format!(
-                        "Para volver a como estaba, en las próximas 24 h: `fundaia backups rollback {0} --confirm {0}`",
+                        "Para volver a como estaba en las próximas 24 h, usa `fundaia backups rollback {0} --confirm {0}`",
                         restore.id
                     )
                     .style(theme::muted())
@@ -291,7 +291,7 @@ pub fn finished_phase_line(phase: &str, took_millis: Option<i64>, failed: bool) 
     } else {
         (theme::CHECK, theme::success())
     };
-    let took = took_millis.map_or_else(|| "—".to_owned(), format_millis);
+    let took = took_millis.map_or_else(String::new, format_millis);
     format!(
         "  {} {}  {}",
         glyph.style(style),
@@ -303,7 +303,7 @@ pub fn finished_phase_line(phase: &str, took_millis: Option<i64>, failed: bool) 
 pub fn running_phase_line(phase: &str, running_millis: Option<i64>) -> String {
     let running = running_millis.map_or_else(
         || "…".to_owned(),
-        |millis| format!(" · lleva {}", format_millis(millis)),
+        |millis| format!(", lleva {}", format_millis(millis)),
     );
     format!(
         "  {} {}{running}",
@@ -629,7 +629,7 @@ mod tests {
     #[test]
     fn it_should_say_how_long_a_running_phase_has_taken_on_a_terminal() {
         let line = theme::silenced(|| running_phase_line("loading", Some(12_000)));
-        assert_eq!(line, "  ● cargando los datos · lleva 12.0s");
+        assert_eq!(line, "  ● cargando los datos, lleva 12,0s");
     }
 
     #[test]
@@ -641,6 +641,6 @@ mod tests {
     #[test]
     fn it_should_say_how_long_a_finished_phase_took() {
         let line = theme::silenced(|| finished_phase_line("loading", Some(3_200), false));
-        assert_eq!(line, "  ✔ cargando los datos  3.2s");
+        assert_eq!(line, "  ✔ cargando los datos  3,2s");
     }
 }

@@ -10,6 +10,7 @@ use crate::api::models::{
 use crate::commands::read::sparkline;
 use crate::exit;
 use crate::output::Format;
+use crate::render::number;
 use crate::render::sanitise;
 use crate::render::table::{Cell, Table};
 use crate::render::theme;
@@ -38,12 +39,12 @@ fn status_style(server: &Server) -> owo_colors::Style {
 
 pub fn memory_line(server: &Server) -> String {
     server.capacity.as_ref().map_or_else(
-        || "—".to_owned(),
+        || "sin medir".to_owned(),
         |capacity| {
             format!(
-                "{} % de {:.1} GB",
+                "{} % de {} GB",
                 capacity.memory_used_percent,
-                capacity.memory_total_mb as f64 / 1024.0
+                number::decimal(capacity.memory_total_mb as f64 / 1024.0, 1)
             )
         },
     )
@@ -79,7 +80,7 @@ pub async fn list(client: &ApiClient, format: Format) -> Result<()> {
                 server
                     .capacity
                     .as_ref()
-                    .map_or_else(|| "—".to_owned(), |capacity| capacity.cpus.to_string()),
+                    .map_or_else(String::new, |capacity| capacity.cpus.to_string()),
             ),
             Cell::plain(server.environments.unwrap_or_default().to_string()),
             Cell::plain(server.containers.unwrap_or_default().to_string()),
@@ -124,7 +125,7 @@ pub async fn show(client: &ApiClient, server: &str, format: Format) -> Result<()
         println!(
             "  {}",
             format!(
-                "{} · podman {} · {} CPUs · memoria {} · {} contenedores",
+                "{}, podman {}, {} CPUs, memoria {}, {} contenedores",
                 sanitise::plain(&capacity.hostname),
                 sanitise::plain(&capacity.podman_version),
                 capacity.cpus,
@@ -180,7 +181,7 @@ pub async fn add(client: &ApiClient, request: ServerRequest<'_>, format: Format)
 
     let server = &answer.body.server;
     println!(
-        "  {} {} se ha unido: {}",
+        "  {} {} se ha unido ({})",
         theme::CHECK.style(theme::success()),
         sanitise::plain(&server.name).style(theme::strong()),
         memory_line(server)
@@ -254,7 +255,7 @@ pub async fn drain(client: &ApiClient, server: &str, dry_run: bool, format: Form
             Cell::styled(sanitise::plain(&movement.project_name), theme::strong()),
             Cell::plain(sanitise::plain(&movement.environment_name)),
             Cell::styled(
-                sanitise::plain(movement.to.as_deref().unwrap_or("—")),
+                sanitise::plain(movement.to.as_deref().unwrap_or("")),
                 theme::accent(),
             ),
         ]);
@@ -265,7 +266,7 @@ pub async fn drain(client: &ApiClient, server: &str, dry_run: bool, format: Form
             Cell::plain(sanitise::plain(&staying.environment_name)),
             Cell::styled(
                 format!(
-                    "se queda: {}",
+                    "se queda ({})",
                     sanitise::plain(staying.reason.as_deref().unwrap_or(""))
                 ),
                 theme::warning(),
@@ -301,7 +302,7 @@ pub async fn remove(
     let name = detail.server.name.clone();
     if confirmation != Some(name.as_str()) {
         return Err(exit::Refused::invalid(format!(
-            "quitar el servidor `{name}` lo olvida para siempre: repite su nombre con --confirm {name}"
+            "quitar el servidor `{name}` lo olvida para siempre. Repite su nombre con --confirm {name}"
         ))
         .into());
     }
@@ -327,7 +328,7 @@ pub fn describe_move(movement: &EnvironmentMove) -> String {
     );
     match movement.status.as_str() {
         "succeeded" => format!(
-            "{} {route} · terminada {}",
+            "{} {route}, terminada {}",
             theme::CHECK.style(theme::success()),
             movement
                 .finished_at
@@ -336,12 +337,12 @@ pub fn describe_move(movement: &EnvironmentMove) -> String {
                 .unwrap_or_default()
         ),
         "failed" => format!(
-            "{} {route} · {}",
+            "{} {route}: {}",
             theme::CROSS.style(theme::danger()),
             sanitise::plain(movement.error.as_deref().unwrap_or("falló"))
         ),
         _ => format!(
-            "{} {route} · {}",
+            "{} {route}: {}",
             theme::PENDING.style(theme::accent()),
             sanitise::plain(&movement.step)
         ),
@@ -480,7 +481,7 @@ pub async fn label(
 
     let server = &answer.body.server;
     println!(
-        "  {} {} lleva: {}",
+        "  {} Etiquetas de {} guardadas ({})",
         theme::CHECK.style(theme::success()),
         sanitise::plain(&server.name).style(theme::strong()),
         labels_line(&server.labels)
@@ -506,7 +507,7 @@ pub async fn require_labels(
     let placement = &answer.body;
     if placement.requires.is_empty() {
         println!(
-            "  {} {} ya no pide etiquetas: va a cualquier servidor",
+            "  {} {} ya no pide etiquetas, así que va a cualquier servidor",
             theme::CHECK.style(theme::success()),
             sanitise::plain(environment).style(theme::strong())
         );
@@ -522,7 +523,7 @@ pub async fn require_labels(
         println!(
             "  {}",
             format!(
-                "Vive en {}, que no lleva {}: múdalo con fundaia env move {} {} --to <servidor>.",
+                "Vive en {}, que no lleva {}, así que múdalo con fundaia env move {} {} --to <servidor>.",
                 sanitise::plain(&placement.server.name),
                 labels_line(&placement.missing),
                 project.slug,
@@ -577,7 +578,7 @@ pub async fn rebalance(
         if apply {
             "Se mueven de uno en uno; sigue el progreso con fundaia servers list."
         } else {
-            "Nada se ha movido: fundaia servers rebalance --apply empieza estas mudanzas, de una en una."
+            "Nada se ha movido. Para empezar estas mudanzas, de una en una, ejecuta fundaia servers rebalance --apply."
         }
         .style(theme::muted())
     );
@@ -617,12 +618,12 @@ pub async fn metrics(client: &ApiClient, server: &str, range: &str, format: Form
     println!(
         "  {} {}",
         sanitise::plain(&metrics.server.name).style(theme::strong()),
-        format!("· últimas {}", range_words(&metrics.range)).style(theme::muted())
+        format!("(últimas {})", range_words(&metrics.range)).style(theme::muted())
     );
     let Some(latest) = metrics.points.last() else {
         println!(
             "  {}",
-            "Sin muestras todavía: se toma una en cada latido, cada 30 segundos."
+            "Sin muestras todavía. Se toma una en cada latido, cada 30 segundos."
                 .style(theme::muted())
         );
         return Ok(());
@@ -655,9 +656,10 @@ pub async fn metrics(client: &ApiClient, server: &str, range: &str, format: Form
             "  {} {} {}",
             "cpu         ".style(theme::muted()),
             sparkline(&cpu),
-            latest
-                .cpu_percent
-                .map_or_else(|| "—".to_owned(), |cpu| format!("{cpu:.1} %"))
+            latest.cpu_percent.map_or_else(
+                || "sin datos".to_owned(),
+                |cpu| format!("{} %", number::decimal(cpu, 1))
+            )
         );
     }
     if let Some(disk) = latest.disk_used_percent {
@@ -711,7 +713,7 @@ pub async fn bootstrap(client: &ApiClient, user: &str, script: bool, format: For
 
     println!(
         "  {}",
-        "En la máquina nueva, con podman instalado, ejecuta como root (o con sudo):"
+        "En la máquina nueva, con podman instalado, ejecuta esto como root (o con sudo)."
             .style(theme::strong())
     );
     println!();
@@ -727,12 +729,13 @@ pub async fn bootstrap(client: &ApiClient, user: &str, script: bool, format: For
     );
     println!(
         "  {}",
-        "Para leer el script antes: fundaia servers bootstrap --script".style(theme::muted())
+        "Para leer el script antes, ejecuta fundaia servers bootstrap --script"
+            .style(theme::muted())
     );
     println!();
     println!(
         "  {}",
-        "Clave pública de la plataforma:".style(theme::strong())
+        "La clave pública de la plataforma es esta.".style(theme::strong())
     );
     println!("{}", sanitise::plain(&bootstrap.public_key));
     Ok(())
@@ -740,11 +743,11 @@ pub async fn bootstrap(client: &ApiClient, user: &str, script: bool, format: For
 
 pub fn capacity_line(capacity: &ServerCapacity) -> String {
     format!(
-        "{} · podman {} · {} CPUs · {:.1} GB de memoria, {} % en uso",
+        "{}, podman {}, {} CPUs, {} GB de memoria, {} % en uso",
         sanitise::plain(&capacity.hostname),
         sanitise::plain(&capacity.podman_version),
         capacity.cpus,
-        capacity.memory_total_mb as f64 / 1024.0,
+        number::decimal(capacity.memory_total_mb as f64 / 1024.0, 1),
         capacity.memory_used_percent
     )
 }
@@ -847,8 +850,8 @@ mod tests {
     }
 
     #[test]
-    fn it_should_show_a_dash_for_a_server_never_measured() {
-        assert_eq!(memory_line(&server("pending", true, false)), "—");
+    fn it_should_say_a_server_was_never_measured() {
+        assert_eq!(memory_line(&server("pending", true, false)), "sin medir");
     }
 
     #[test]

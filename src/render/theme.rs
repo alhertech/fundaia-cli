@@ -108,13 +108,18 @@ pub fn state_dot(state: &str) -> String {
 
 pub const CHECK: &str = "✔";
 pub const CROSS: &str = "✖";
-pub const SKIP: &str = "–";
+pub const SKIP: &str = "◌";
 pub const PENDING: &str = "○";
 pub const ARROW: &str = "→";
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn it_should_mark_a_step_that_did_not_happen_with_a_dotted_circle() {
+        assert_eq!(SKIP, "◌");
+    }
 
     #[test]
     fn it_should_translate_a_running_service() {

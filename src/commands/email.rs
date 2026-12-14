@@ -21,7 +21,7 @@ pub struct EmailArgs {
     #[command(subcommand)]
     command: Option<EmailCommand>,
 
-    /// El proyecto: su id, slug o nombre. Sin él, el único que ves.
+    /// El proyecto, por su id, slug o nombre. Sin él, el único que ves.
     #[arg(long, global = true, value_name = "PROYECTO")]
     project: Option<String>,
 }
@@ -35,7 +35,7 @@ enum EmailCommand {
     /// Los correos enviados, el último primero.
     List(messages::ListArgs),
 
-    /// Un correo: destinatarios con su estado, la historia de eventos y su texto.
+    /// Un correo con sus destinatarios y su estado, la historia de eventos y su texto.
     Show(messages::ShowArgs),
 
     /// Descarga un adjunto de un correo enviado, en la salida estándar o en un
@@ -55,12 +55,12 @@ enum EmailCommand {
         #[arg(value_name = "CORREO")]
         email: String,
 
-        /// Cuándo, hasta 30 días: 2026-11-03T09:00:00Z o "in 2 hours".
+        /// Cuándo, hasta 30 días, como 2026-11-03T09:00:00Z o "in 2 hours".
         #[arg(long, value_name = "CUÁNDO")]
         at: String,
     },
 
-    /// Los dominios desde los que se envía: registros DNS, verificación,
+    /// Los dominios desde los que se envía, con sus registros DNS, verificación,
     /// seguimiento, TLS y recepción.
     Domains(domains::DomainsArgs),
 
@@ -71,18 +71,18 @@ enum EmailCommand {
     /// FUNDAIA_SEND_API_URL (y SMTP_*, si la instancia lo abre). Con --env, en ese
     /// entorno.
     Connect {
-        /// El servicio: su id, slug o nombre.
+        /// El servicio, por su id, slug o nombre.
         #[arg(value_name = "SERVICIO")]
         service: String,
     },
 
-    /// Las audiencias: listas de contactos a las que van las difusiones.
+    /// Las audiencias, que son listas de contactos a las que van las difusiones.
     Audiences(contacts::AudiencesArgs),
 
     /// Los contactos de una audiencia. Sin subcomando, la lista.
     Contacts(contacts::ContactsArgs),
 
-    /// Difusiones: un correo a todos los suscritos de una audiencia.
+    /// Difusiones, es decir, un correo a todos los suscritos de una audiencia.
     Broadcasts(broadcasts::BroadcastsArgs),
 
     /// Plantillas con {{variables}}, en borrador y publicadas.
@@ -98,18 +98,20 @@ enum EmailCommand {
     /// Las direcciones a las que no se envía.
     Suppressions(suppressions::SuppressionsArgs),
 
-    /// Las últimas llamadas a la API de correo del proyecto: ruta, estado y
+    /// Las últimas llamadas a la API de correo del proyecto, con su ruta, estado y
     /// clave.
     Requests(suppressions::RequestsArgs),
 
-    /// El plan de correo del espacio con lo gastado este mes; --checkout da la
-    /// página de la web donde se contrata y --portal, la de Stripe.
+    /// Lo que incluye Correo en el plan del espacio y lo gastado en el
+    /// periodo; --portal da el portal de Stripe de una suscripción de Correo
+    /// contratada aparte antes.
     Plan(overview::PlanArgs),
 
-    /// Desiste del contrato de Correo en los 14 días siguientes a contratarlo
-    /// (derecho de desistimiento, solo como particular): la suscripción se
-    /// cancela en el momento, el espacio vuelve al plan Gratis y se te devuelve
-    /// lo pagado o, si pediste que empezara ya, los días que no hayas usado.
+    /// Desiste de un contrato de Correo contratado aparte en los 14 días
+    /// siguientes a contratarlo (derecho de desistimiento, solo como
+    /// particular). La suscripción se cancela en el momento, Correo sigue con
+    /// lo que incluya el plan del espacio y se te devuelve lo pagado o, si
+    /// pediste que empezara ya, los días que no hayas usado.
     #[command(alias = "desistir")]
     Withdraw(overview::WithdrawArgs),
 }

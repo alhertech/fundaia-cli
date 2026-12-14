@@ -82,7 +82,11 @@ fn key_among(
                 .iter()
                 .map(|(key, name, _)| format!("{key} ({name})"))
                 .collect();
-            Refused::invalid(format!("no hay {what} «{given}»: {}", known.join(", "))).into()
+            Refused::invalid(format!(
+                "no hay {what} \"{given}\". Las que hay son {}",
+                known.join(", ")
+            ))
+            .into()
         })
 }
 
@@ -184,7 +188,7 @@ fn card_line(card: &BoardCard) -> String {
     );
     if !tail.is_empty() {
         line.push_str("  ");
-        line.push_str(&tail.join(" · "));
+        line.push_str(&tail.join(", "));
     }
     line
 }
@@ -212,7 +216,7 @@ pub fn summary_line(summary: &BoardSummary) -> String {
             parts.push(counted(count, one, many));
         }
     }
-    parts.join(" · ")
+    parts.join(", ")
 }
 
 pub fn board_listing(board: &Board) -> Vec<String> {
@@ -230,7 +234,7 @@ pub fn board_listing(board: &Board) -> Vec<String> {
             column.total.to_string().style(theme::muted()),
         ));
         if column.cards.is_empty() {
-            lines.push(format!("    {}", "—".style(theme::muted())));
+            lines.push(format!("    {}", "vacía".style(theme::muted())));
         }
         for card in &column.cards {
             lines.push(card_line(card));
@@ -246,7 +250,7 @@ pub fn board_listing(board: &Board) -> Vec<String> {
     lines.push(String::new());
     let mut summary = summary_line(&board.summary);
     if board.filtered {
-        summary.push_str(" · filtrado");
+        summary.push_str(", filtrado");
     }
     lines.push(format!("  {}", summary.style(theme::muted())));
     lines
@@ -365,7 +369,7 @@ fn card_facts(card: &BoardCard) -> String {
     if card.archived {
         facts.push("archivada".to_owned());
     }
-    facts.join(" · ")
+    facts.join(", ")
 }
 
 pub fn event_lines(event: &CardEvent) -> Vec<String> {
@@ -388,7 +392,7 @@ pub fn event_lines(event: &CardEvent) -> Vec<String> {
 
 fn print_card_changed(client: &ApiClient, verb: &str, card: &BoardCard) {
     println!(
-        "  {} {} {} · {}",
+        "  {} {} {}, {}",
         theme::CHECK.style(theme::success()),
         card.reference.style(theme::strong()),
         sanitise::plain(&card.title),
@@ -482,7 +486,7 @@ pub async fn change(
     let body = card_change_body(change);
     if body.as_object().is_none_or(Map::is_empty) {
         return Err(Refused::invalid(
-            "nada que cambiar: usa --title, --body, --priority, --assignee, --service, --label o --due",
+            "nada que cambiar. Usa --title, --body, --priority, --assignee, --service, --label o --due",
         )
         .into());
     }
@@ -536,7 +540,7 @@ pub async fn comment(
     }
     let card = &answer.body.card;
     println!(
-        "  {} comentado en {} · {}",
+        "  {} comentado en {} ({})",
         theme::CHECK.style(theme::success()),
         card.reference.style(theme::strong()),
         counted(card.comment_count, "comentario", "comentarios").style(theme::muted()),
@@ -678,7 +682,7 @@ mod tests {
     fn it_should_list_a_card_with_its_mark_assignee_labels_and_due_date() {
         let lines = theme::silenced(|| board_listing(&board()));
         assert!(lines.contains(
-            &"    T-1    ↑ Login con passkeys  Ana · #auth · vence el 2026-08-01".to_owned()
+            &"    T-1    ↑ Login con passkeys  Ana, #auth, vence el 2026-08-01".to_owned()
         ));
     }
 
@@ -699,7 +703,7 @@ mod tests {
         let lines = theme::silenced(|| board_listing(&board()));
         assert_eq!(
             lines.last().map(String::as_str),
-            Some("  1 abierta · 1 vence pronto")
+            Some("  1 abierta, 1 vence pronto")
         );
     }
 

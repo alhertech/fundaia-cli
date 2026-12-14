@@ -81,7 +81,7 @@ pub async fn add(client: &ApiClient, request: AddRequest<'_>, format: Format) ->
     if created.webhook.format == "json" {
         println!(
             "  {} {}",
-            "Secreto para comprobar la firma (X-Fundaia-Signature), no se volverá a mostrar:"
+            "El secreto para comprobar la firma (X-Fundaia-Signature), que no se volverá a mostrar, es"
                 .style(theme::muted()),
             created.signing_secret.style(theme::accent()),
         );
@@ -110,7 +110,7 @@ pub struct SetRequest<'a> {
 pub async fn set(client: &ApiClient, request: SetRequest<'_>, format: Format) -> Result<()> {
     if request.name.is_none() && request.events.is_none() && request.enabled.is_none() {
         return Err(exit::Refused::invalid(
-            "nada que cambiar: usa --name, --events, --pause o --resume",
+            "nada que cambiar. Usa --name, --events, --pause o --resume",
         )
         .into());
     }
@@ -138,7 +138,7 @@ pub async fn set(client: &ApiClient, request: SetRequest<'_>, format: Format) ->
         theme::CHECK.style(theme::success()),
         sanitise::plain(&webhook.name).style(theme::strong()),
         if webhook.enabled {
-            format!("avisa de: {}", webhook.events.join(", "))
+            format!("avisa de {}", webhook.events.join(", "))
         } else {
             "en pausa".to_owned()
         }
@@ -231,7 +231,7 @@ fn events_word(webhook: &Webhook, known: usize) -> String {
 
 fn delivery_cell(webhook: &Webhook) -> Cell {
     match &webhook.last_delivery {
-        None => Cell::styled("—", theme::muted()),
+        None => Cell::styled("nunca", theme::muted()),
         Some(delivery) => {
             let when = time::relative_time(&delivery.at).unwrap_or_else(|| delivery.at.clone());
             if delivery.delivered {

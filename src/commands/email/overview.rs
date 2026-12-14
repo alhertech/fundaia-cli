@@ -5,28 +5,22 @@ use owo_colors::OwoColorize;
 use super::shared::{euros, hint};
 use crate::api::client::ApiClient;
 use crate::api::models::email::{
-    EmailOverview, EmailPlan, EmailSubscription, EmailTotals, OutboundSmtp,
+    EmailAllowance, EmailOverview, EmailSubscription, EmailTotals, OutboundSmtp,
 };
 use crate::commands::analytics::grouped;
-use crate::commands::team::{address, counted, project_for};
+use crate::commands::team::project_for;
 use crate::exit::Refused;
 use crate::output::Format;
-use crate::render::table::{Cell, Table};
 use crate::render::{sanitise, theme, time};
 
 #[derive(Args)]
 pub struct PlanArgs {
-    /// El espacio: su id, slug o nombre. Sin él, el del proyecto.
+    /// El espacio, por su id, slug o nombre. Sin él, el del proyecto.
     #[arg(long, value_name = "ESPACIO")]
     workspace: Option<String>,
 
-    /// Imprime la dirección de la web donde se contrata un plan de Correo:
-    /// allí se marcan las casillas del contrato y se paga en Stripe. Con
-    /// suscripción, se gestiona en --portal.
-    #[arg(long, conflicts_with_all = ["portal", "workspace"])]
-    checkout: bool,
-
-    /// Imprime la dirección del portal de Stripe de la suscripción, donde se
+    /// Imprime la dirección del portal de Stripe de una suscripción de Correo
+    /// contratada aparte antes de que Correo entrara en los planes, donde se
     /// gestiona (la tarjeta y la baja, según lo que permita la instancia).
     #[arg(long)]
     portal: bool,
@@ -34,7 +28,7 @@ pub struct PlanArgs {
 
 #[derive(Args)]
 pub struct WithdrawArgs {
-    /// El espacio: su id, slug o nombre. Sin él, el del proyecto.
+    /// El espacio, por su id, slug o nombre. Sin él, el del proyecto.
     #[arg(long, value_name = "ESPACIO")]
     workspace: Option<String>,
 
@@ -47,24 +41,24 @@ fn transport_lines(transport: &str, outbound: Option<&OutboundSmtp>) -> Vec<Stri
     match transport {
         "direct" => {
             let mut lines = vec![
-                "Entrega directa: cada correo sale por SMTP hacia los servidores de quien lo recibe."
+                "Entrega directa. Cada correo sale por SMTP hacia los servidores de quien lo recibe."
                     .to_owned(),
             ];
             if outbound.is_some_and(|outbound| outbound.port25 == "blocked") {
                 lines.push(format!(
-                    "{} los correos esperan en la cola y se reintentan durante 72 horas.",
-                    "El puerto 25 de salida está cerrado:".style(theme::warning())
+                    "{} así que los correos esperan en la cola y se reintentan durante 72 horas.",
+                    "El puerto 25 de salida está cerrado,".style(theme::warning())
                 ));
             }
             lines
         }
         "relay" => {
-            vec!["Entrega por relé: cada correo sale por el relé SMTP de la instancia.".to_owned()]
+            vec!["Entrega por relé. Cada correo sale por el relé SMTP de la instancia.".to_owned()]
         }
         _ => vec![
             format!(
-                "{} nada sale de la plataforma.",
-                "Modo de pruebas (sandbox):".style(theme::warning())
+                "{} Nada sale de la plataforma.",
+                "Modo de pruebas (sandbox).".style(theme::warning())
             ),
             "Los correos se aceptan, se guardan y se dan por entregados, pero no llegan a nadie."
                 .to_owned(),
@@ -81,7 +75,7 @@ fn totals_line(totals: &EmailTotals) -> String {
         counted_long(totals.opened, "abierto", "abiertos"),
         counted_long(totals.clicked, "clic", "clics"),
     ]
-    .join(" · ")
+    .join(", ")
 }
 
 fn counted_long(count: u64, one: &str, many: &str) -> String {
@@ -103,7 +97,7 @@ fn usage_line(subscription: &EmailSubscription) -> String {
         None => grouped(used),
     };
     format!(
-        "hoy {} · este mes {}",
+        "hoy {}, este mes {}",
         of(usage.today, allowance.and_then(|one| one.emails_per_day)),
         of(
             usage.this_month,
@@ -187,7 +181,7 @@ pub async fn show(client: &ApiClient, project: Option<&str>, format: Format) -> 
     );
     match &overview.smtp {
         Some(smtp) => println!(
-            "  {:<7} {}:{} · usuario fundaia · contraseña: una clave de API",
+            "  {:<7} {}:{}, con el usuario fundaia y una clave de API como contraseña",
             "SMTP".style(theme::muted()),
             sanitise::plain(&smtp.host),
             smtp.port
@@ -212,61 +206,20 @@ pub async fn show(client: &ApiClient, project: Option<&str>, format: Format) -> 
             counted_long(overview.keys, "clave", "claves"),
             counted_long(overview.audiences, "audiencia", "audiencias"),
         ]
-        .join(" · ")
+        .join(", ")
         .style(theme::muted())
     );
 
     let subscription = &overview.subscription;
     if subscription.governed {
-        let name = subscription
-            .plan
-            .as_ref()
-            .map_or("Gratis", |plan| plan.name.as_str());
         println!(
-            "  {} {} · {}",
-            "Plan".style(theme::muted()),
-            sanitise::plain(name).style(theme::strong()),
+            "  {}, {}",
+            plan_heading(subscription).style(theme::strong()),
             usage_line(subscription)
         );
     }
     println!();
     Ok(())
-}
-
-fn per_unit(value: Option<u64>) -> String {
-    value.map_or_else(|| "—".to_owned(), grouped)
-}
-
-const VAT_INCLUDED: &str = "Los precios llevan el IVA incluido.";
-
-fn monthly_price(cents: u64) -> String {
-    format!("{}/mes, IVA incluido", euros(cents))
-}
-
-fn plan_row(plan: &EmailPlan, current: Option<&str>) -> Vec<Cell> {
-    let price = if plan.self_serve {
-        format!("{}/mes", euros(plan.monthly_cents))
-    } else {
-        "a medida".to_owned()
-    };
-    let style = if current == Some(plan.key.as_str()) {
-        theme::accent()
-    } else {
-        theme::strong()
-    };
-    vec![
-        Cell::styled(plan.key.clone(), style),
-        Cell::plain(price),
-        Cell::plain(per_unit(plan.emails_per_month)),
-        Cell::plain(per_unit(plan.emails_per_day)),
-        Cell::plain(per_unit(plan.domains)),
-        Cell::plain(format!("{} días", plan.retention_days)),
-        Cell::styled(
-            plan.overage_cents_per_thousand
-                .map_or_else(|| "—".to_owned(), |cents| format!("{} / mil", euros(cents))),
-            theme::muted(),
-        ),
-    ]
 }
 
 async fn workspace_of(
@@ -287,53 +240,12 @@ async fn workspace_of(
     Ok((workspace_id, Some(project.id)))
 }
 
-fn checkout_refusal(subscription: &EmailSubscription) -> Option<&'static str> {
-    if subscription.subscribed {
-        return Some(
-            "Este espacio ya tiene un plan de Correo: se gestiona con fundaia email plan --portal.",
-        );
-    }
-    if !subscription.governed {
-        return Some("Este espacio no tiene límites de Correo: no hay plan que contratar.");
-    }
-    if !subscription.selling || subscription.on_sale.is_empty() {
-        return Some("Esta instancia todavía no vende planes de Correo.");
-    }
-    None
-}
-
-fn correo_page(project_id: &str) -> String {
-    format!("/p/{project_id}/correo")
-}
-
-async fn checkout(client: &ApiClient, project: Option<&str>, format: Format) -> Result<()> {
-    let project = project_for(client, project).await?;
-    let subscription = client.email_overview(&project.id).await?.body.subscription;
-    if let Some(refusal) = checkout_refusal(&subscription) {
-        anyhow::bail!(refusal);
-    }
-    let url = address(client, &correo_page(&project.id));
-    if format.answered_in_json(&serde_json::json!({ "url": url })) {
-        return Ok(());
-    }
-    println!(
-        "  {}",
-        "Contrata en la web: marca las casillas del contrato y paga en Stripe."
-            .style(theme::muted())
-    );
-    println!("  {}", sanitise::plain(&url));
-    Ok(())
-}
-
 pub async fn plan(
     client: &ApiClient,
     project: Option<&str>,
     args: &PlanArgs,
     format: Format,
 ) -> Result<()> {
-    if args.checkout {
-        return checkout(client, project, format).await;
-    }
     let (workspace_id, project_id) =
         workspace_of(client, project, args.workspace.as_deref()).await?;
 
@@ -358,10 +270,10 @@ pub async fn plan(
 fn withdrawal_refusal(name: &str, slug: &str, deadline_in: Option<&str>) -> String {
     match deadline_in {
         Some(deadline_in) => format!(
-            "desistir cancela ahora mismo la suscripción de Correo de `{name}`, el espacio vuelve al plan Gratis de Correo y se te devuelve lo que pagaste o, si pediste que empezara ya, la cuota de los días que no hayas usado; el plazo acaba {deadline_in}: repite con --confirm {slug}"
+            "desistir cancela ahora mismo la suscripción de Correo de `{name}`, Correo sigue con lo que incluya el plan de Fundaia del espacio y se te devuelve lo que pagaste o, si pediste que empezara ya, la cuota de los días que no hayas usado; el plazo acaba {deadline_in}. Repite con --confirm {slug}"
         ),
         None => format!(
-            "`{name}` no tiene un contrato de Correo del que pueda desistir: ya pasaron los 14 días, no hay suscripción de Correo, se contrató como empresa o ya desististe"
+            "`{name}` no tiene un contrato de Correo del que pueda desistir, porque ya pasaron los 14 días, no hay suscripción de Correo, se contrató como empresa o ya desististe"
         ),
     }
 }
@@ -395,15 +307,92 @@ pub async fn withdraw(
     }
 
     println!(
-        "  {} Has desistido del contrato de Correo de {}: suscripción cancelada y {} reembolsados.",
+        "  {} Has desistido del contrato de Correo de {}. La suscripción está cancelada y se han reembolsado {}.",
         theme::CHECK.style(theme::success()),
         sanitise::plain(&workspace.name).style(theme::strong()),
         euros(withdrawal.refunded_cents),
     );
     hint(
-        "El espacio vuelve al plan Gratis de Correo. Te hemos enviado la confirmación por correo.",
+        "Correo sigue con lo que incluya el plan de Fundaia del espacio. Te hemos enviado la confirmación por correo.",
     );
     Ok(())
+}
+
+fn count(value: u64) -> String {
+    grouped(value)
+}
+
+fn plan_heading(subscription: &EmailSubscription) -> String {
+    if subscription.source.as_deref() == Some("separate") {
+        let name = subscription
+            .plan
+            .as_ref()
+            .map_or("Correo", |plan| plan.name.as_str());
+        return format!("Correo {}", sanitise::plain(name));
+    }
+    subscription.platform_plan.as_ref().map_or_else(
+        || "Sin plan de Fundaia".to_owned(),
+        |plan| format!("Plan {}", sanitise::plain(&plan.name)),
+    )
+}
+
+fn terms_lines(subscription: &EmailSubscription) -> Vec<String> {
+    let Some(allowance) = subscription.allowance.as_ref() else {
+        return Vec::new();
+    };
+    if subscription.source.as_deref() == Some("kept") {
+        return kept_free_lines(allowance);
+    }
+    if subscription.source.as_deref() != Some("plan") {
+        return Vec::new();
+    }
+    if allowance.real_recipients == Some(false) {
+        return vec![
+            "Sin un plan de Fundaia, Correo solo escribe a las personas de tu espacio, a la dirección verificada de su cuenta, y a las direcciones de prueba (las que acaban en @prueba.fundaia.com).".to_owned(),
+            format!(
+                "Hasta {} correos al mes y {} al día, desde un dominio verificado.",
+                count(allowance.emails_per_month.unwrap_or(0)),
+                count(allowance.emails_per_day.unwrap_or(0))
+            ),
+            "Al llegar a un límite, el envío se para hasta el día o el mes siguiente.".to_owned(),
+        ];
+    }
+    let whose = match subscription.platform_plan.as_ref() {
+        Some(plan) if plan.key == "custom" => "Tu plan a medida".to_owned(),
+        Some(plan) => format!("Tu plan {}", sanitise::plain(&plan.name)),
+        None => "Tu plan".to_owned(),
+    };
+    let domains = match allowance.domains.unwrap_or(0) {
+        1 => "un dominio".to_owned(),
+        many => format!("{} dominios", count(many)),
+    };
+    let mut lines = vec![format!(
+        "{whose} incluye {} correos al mes y {domains}.",
+        count(allowance.emails_per_month.unwrap_or(0))
+    )];
+    if let Some(per_day) = allowance.emails_per_day {
+        lines.push(format!("Hasta {} al día.", count(per_day)));
+    }
+    lines.push(
+        "Al llegar a un límite, el envío se para hasta el día o el periodo siguiente.".to_owned(),
+    );
+    let keeps_broadcasts =
+        subscription.tier.as_deref() == Some("hobby") && allowance.broadcasts == Some(true);
+    if keeps_broadcasts {
+        lines.push("Este espacio conserva las difusiones que tenía antes de que Correo fuera incluido en los planes, mientras siga en este plan.".to_owned());
+    }
+    lines
+}
+
+fn kept_free_lines(allowance: &EmailAllowance) -> Vec<String> {
+    vec![
+        format!(
+            "Este espacio conserva el Correo que tenía antes de que fuera incluido en los planes, con {} correos al mes, {} al día y un dominio.",
+            count(allowance.emails_per_month.unwrap_or(0)),
+            count(allowance.emails_per_day.unwrap_or(0))
+        ),
+        "Lo conserva mientras no tenga un plan. Si contrata uno y después se da de baja o deja de pagar, solo podrá escribir a las personas del espacio y a las direcciones de prueba.".to_owned(),
+    ]
 }
 
 fn print_subscription(subscription: &EmailSubscription) {
@@ -411,49 +400,29 @@ fn print_subscription(subscription: &EmailSubscription) {
     if !subscription.governed {
         println!(
             "  {} {}",
-            "Correo enviado:".style(theme::muted()),
+            "Enviados".style(theme::muted()),
             usage_line(subscription)
         );
         println!();
         return;
     }
 
-    let current = subscription.plan.as_ref();
-    let name = current.map_or("Gratis", |plan| plan.name.as_str());
-    let mut heading = format!("Plan {}", sanitise::plain(name));
-    if let Some(plan) = current.filter(|plan| plan.self_serve) {
-        heading.push_str(&format!(" · {}", monthly_price(plan.monthly_cents)));
-    }
-    println!("  {}", heading.style(theme::strong()));
+    println!("  {}", plan_heading(subscription).style(theme::strong()));
     println!("  {}", usage_line(subscription));
-    if let Some(allowance) = &subscription.allowance {
-        let domains = allowance.domains.map_or_else(
-            || "dominios sin tope".to_owned(),
-            |count| {
-                counted(
-                    u32::try_from(count).unwrap_or(u32::MAX),
-                    "dominio",
-                    "dominios",
-                )
-            },
-        );
-        println!(
-            "  {}",
-            format!(
-                "{domains} · el contenido se guarda {} días",
-                allowance.retention_days
-            )
-            .style(theme::muted())
-        );
-        if allowance.hard_stop {
-            hint("Al llegar al tope, el envío se para hasta el día o el mes siguiente.");
-        }
+    if let Some(notice) = subscription.stop_notice.as_deref() {
+        println!("  {}", sanitise::plain(notice).style(theme::danger()));
+    }
+    for line in terms_lines(subscription) {
+        println!("  {}", line.style(theme::muted()));
     }
     if subscription.overage > 0 {
         println!(
-            "  {} {}",
-            "Por encima del plan este mes:".style(theme::warning()),
-            grouped(subscription.overage)
+            "  {}",
+            format!(
+                "{} por encima de lo incluido en este periodo",
+                counted_long(subscription.overage, "correo", "correos")
+            )
+            .style(theme::warning())
         );
     }
     if subscription.subscribed {
@@ -463,36 +432,39 @@ fn print_subscription(subscription: &EmailSubscription) {
             .map(|end| format!(", renueva {}", time::until(end)))
             .unwrap_or_default();
         hint(&format!(
-            "Suscripción {}{until}",
+            "Suscripción de Correo {}{until}",
             sanitise::plain(subscription.stripe_status.as_deref().unwrap_or("activa"))
         ));
     }
-
-    if !subscription.plans.is_empty() {
-        println!();
-        let mut table = Table::new(&[
-            "plan", "precio", "al mes", "al día", "dominios", "guarda", "exceso",
-        ]);
-        for plan in &subscription.plans {
-            table.push(plan_row(plan, current.map(|plan| plan.key.as_str())));
-        }
-        table.print();
-        hint(VAT_INCLUDED);
-    }
     println!();
     if let Some(next) = plan_hint(subscription) {
-        hint(&next);
+        hint(next);
     }
 }
 
-fn plan_hint(subscription: &EmailSubscription) -> Option<String> {
+fn plan_hint(subscription: &EmailSubscription) -> Option<&'static str> {
     if subscription.subscribed {
-        return Some("La suscripción se gestiona en: fundaia email plan --portal".to_owned());
+        return Some("La suscripción de Correo se gestiona con fundaia email plan --portal");
     }
-    checkout_refusal(subscription).is_none().then(|| {
-        "Contrata en la web, con las casillas del contrato: fundaia email plan --checkout"
-            .to_owned()
-    })
+    if subscription.source.as_deref() == Some("kept") {
+        return Some("Para enviar más, elige Hobby o Pro en Facturación (fundaia plans)");
+    }
+    if subscription.source.as_deref() != Some("plan") {
+        return None;
+    }
+    match subscription.tier.as_deref() {
+        Some("none") => Some("Para escribir a cualquier dirección, elige Hobby o Pro en Facturación (fundaia plans)"),
+        Some("hobby")
+            if subscription
+                .allowance
+                .as_ref()
+                .is_some_and(|allowance| allowance.broadcasts == Some(true)) =>
+        {
+            Some("Para enviar más y usar más dominios, pasa a Pro en Facturación (fundaia plans)")
+        }
+        Some("hobby") => Some("Para enviar más, usar más dominios y mandar difusiones, pasa a Pro en Facturación (fundaia plans)"),
+        _ => None,
+    }
 }
 
 #[cfg(test)]
@@ -519,7 +491,7 @@ mod tests {
     #[test]
     fn it_should_ask_for_the_workspace_slug_to_withdraw_from_correo() {
         assert!(withdrawal_refusal("Tienda", "tienda", Some("en 3 días"))
-            .ends_with("repite con --confirm tienda"));
+            .ends_with("Repite con --confirm tienda"));
     }
 
     #[test]
@@ -530,7 +502,7 @@ mod tests {
     #[test]
     fn it_should_say_nothing_leaves_in_the_sandbox() {
         let lines = theme::silenced(|| transport_lines("sandbox", None));
-        assert!(lines[0].contains("nada sale de la plataforma"));
+        assert!(lines[0].contains("Nada sale de la plataforma"));
     }
 
     #[test]
@@ -547,16 +519,13 @@ mod tests {
     fn it_should_count_the_last_thirty_days_in_spanish() {
         assert_eq!(
             totals_line(&overview().totals),
-            "1 enviado · 12.000 entregados · 0 rebotados · 0 quejas · 4 abiertos · 2 clics"
+            "1 enviado, 12.000 entregados, 0 rebotados, 0 quejas, 4 abiertos, 2 clics"
         );
     }
 
     #[test]
     fn it_should_leave_the_limits_out_of_an_ungoverned_workspace() {
-        assert_eq!(
-            usage_line(&overview().subscription),
-            "hoy 3 · este mes 1200"
-        );
+        assert_eq!(usage_line(&overview().subscription), "hoy 3, este mes 1200");
     }
 
     #[test]
@@ -570,72 +539,94 @@ mod tests {
         });
         assert_eq!(
             usage_line(&subscription),
-            "hoy 3 de 100 · este mes 1200 de 3000"
+            "hoy 3 de 100, este mes 1200 de 3000"
         );
     }
 
-    fn on_sale() -> EmailSubscription {
+    fn on_plan(tier: &str, key: &str, name: &str) -> EmailSubscription {
         let mut subscription = overview().subscription;
         subscription.governed = true;
-        subscription.selling = true;
-        subscription.on_sale = vec!["pro".to_owned(), "escala".to_owned()];
+        subscription.source = Some("plan".to_owned());
+        subscription.tier = Some(tier.to_owned());
+        subscription.platform_plan = Some(crate::api::models::email::PlatformPlan {
+            key: key.to_owned(),
+            name: name.to_owned(),
+        });
+        subscription
+    }
+
+    fn pro() -> EmailSubscription {
+        let mut subscription = on_plan("pro", "pro", "Pro");
+        subscription.allowance = Some(crate::api::models::email::EmailAllowance {
+            emails_per_month: Some(10_000),
+            emails_per_day: Some(1_000),
+            domains: Some(10),
+            monthly_ceiling: Some(10_000),
+            real_recipients: Some(true),
+            ..Default::default()
+        });
         subscription
     }
 
     #[test]
-    fn it_should_offer_checkout_to_a_workspace_without_a_subscription() {
-        assert!(plan_hint(&on_sale()).is_some_and(|hint| hint.ends_with("--checkout")));
+    fn it_should_name_the_platform_plan_correo_comes_from() {
+        assert_eq!(plan_heading(&pro()), "Plan Pro");
     }
 
     #[test]
-    fn it_should_send_the_checkout_to_the_web_where_the_contract_is_accepted() {
-        assert_eq!(correo_page("prj_1"), "/p/prj_1/correo");
+    fn it_should_say_a_workspace_has_no_platform_plan() {
+        let mut subscription = on_plan("none", "", "");
+        subscription.platform_plan = None;
+        assert_eq!(plan_heading(&subscription), "Sin plan de Fundaia");
     }
 
     #[test]
-    fn it_should_let_a_workspace_without_a_subscription_buy_a_plan() {
-        assert_eq!(checkout_refusal(&on_sale()), None);
-    }
-
-    #[test]
-    fn it_should_refuse_a_checkout_to_a_workspace_already_subscribed() {
-        let mut subscription = on_sale();
-        subscription.subscribed = true;
-        assert!(
-            checkout_refusal(&subscription).is_some_and(|refusal| refusal.ends_with("--portal."))
-        );
-    }
-
-    #[test]
-    fn it_should_refuse_a_checkout_while_the_instance_sells_no_plan() {
-        let mut subscription = on_sale();
-        subscription.on_sale = Vec::new();
+    fn it_should_say_what_pro_includes_and_that_it_stops_at_its_limits() {
         assert_eq!(
-            checkout_refusal(&subscription),
-            Some("Esta instancia todavía no vende planes de Correo.")
+            terms_lines(&pro()),
+            [
+                "Tu plan Pro incluye 10.000 correos al mes y 10 dominios.",
+                "Hasta 1000 al día.",
+                "Al llegar a un límite, el envío se para hasta el día o el periodo siguiente."
+            ]
         );
     }
 
     #[test]
-    fn it_should_refuse_a_checkout_to_an_ungoverned_workspace() {
-        let mut subscription = on_sale();
-        subscription.governed = false;
-        assert!(checkout_refusal(&subscription)
-            .is_some_and(|refusal| refusal.contains("no tiene límites")));
+    fn it_should_say_a_workspace_without_a_plan_reaches_its_members_and_the_test_addresses() {
+        let mut subscription = on_plan("none", "", "");
+        subscription.allowance = Some(crate::api::models::email::EmailAllowance {
+            real_recipients: Some(false),
+            emails_per_month: Some(100),
+            emails_per_day: Some(20),
+            ..Default::default()
+        });
+        assert_eq!(
+            terms_lines(&subscription),
+            vec![
+                "Sin un plan de Fundaia, Correo solo escribe a las personas de tu espacio, a la dirección verificada de su cuenta, y a las direcciones de prueba (las que acaban en @prueba.fundaia.com).",
+                "Hasta 100 correos al mes y 20 al día, desde un dominio verificado.",
+                "Al llegar a un límite, el envío se para hasta el día o el mes siguiente."
+            ]
+        );
     }
 
     #[test]
-    fn it_should_send_a_subscribed_workspace_to_the_portal_to_change_plan() {
+    fn it_should_send_a_hobby_workspace_to_pro_for_more() {
+        assert!(plan_hint(&on_plan("hobby", "hobby", "Hobby"))
+            .is_some_and(|hint| hint.contains("pasa a Pro")));
+    }
+
+    #[test]
+    fn it_should_offer_nothing_more_to_a_pro_workspace() {
+        assert_eq!(plan_hint(&pro()), None);
+    }
+
+    #[test]
+    fn it_should_send_a_separate_correo_subscription_to_the_portal() {
         let mut subscription = overview().subscription;
-        subscription.selling = true;
         subscription.subscribed = true;
-        subscription.on_sale = vec!["pro".to_owned()];
         assert!(plan_hint(&subscription).is_some_and(|hint| hint.ends_with("--portal")));
-    }
-
-    #[test]
-    fn it_should_say_a_plans_monthly_price_includes_vat() {
-        assert_eq!(monthly_price(1_500), "15 €/mes, IVA incluido");
     }
 
     #[test]
@@ -648,6 +639,66 @@ mod tests {
         assert_eq!(
             pending,
             ["Publica y verifica sus DNS", "Envía el primer correo"]
+        );
+    }
+
+    fn kept_free() -> EmailSubscription {
+        let mut subscription = overview().subscription;
+        subscription.governed = true;
+        subscription.source = Some("kept".to_owned());
+        subscription.allowance = Some(crate::api::models::email::EmailAllowance {
+            emails_per_month: Some(3_000),
+            emails_per_day: Some(100),
+            domains: Some(1),
+            real_recipients: Some(true),
+            ..Default::default()
+        });
+        subscription
+    }
+
+    #[test]
+    fn it_should_head_the_kept_correo_as_no_platform_plan() {
+        assert_eq!(plan_heading(&kept_free()), "Sin plan de Fundaia");
+    }
+
+    #[test]
+    fn it_should_say_what_the_kept_free_plan_includes() {
+        assert_eq!(
+            terms_lines(&kept_free()).first().map(String::as_str),
+            Some("Este espacio conserva el Correo que tenía antes de que fuera incluido en los planes, con 3000 correos al mes, 100 al día y un dominio.")
+        );
+    }
+
+    #[test]
+    fn it_should_point_the_kept_free_plan_to_the_platform_plans() {
+        assert_eq!(
+            plan_hint(&kept_free()),
+            Some("Para enviar más, elige Hobby o Pro en Facturación (fundaia plans)")
+        );
+    }
+
+    #[test]
+    fn it_should_say_in_two_sentences_until_when_the_kept_correo_lasts() {
+        assert_eq!(
+            terms_lines(&kept_free()),
+            vec![
+                "Este espacio conserva el Correo que tenía antes de que fuera incluido en los planes, con 3000 correos al mes, 100 al día y un dominio.".to_owned(),
+                "Lo conserva mientras no tenga un plan. Si contrata uno y después se da de baja o deja de pagar, solo podrá escribir a las personas del espacio y a las direcciones de prueba.".to_owned(),
+            ]
+        );
+    }
+
+    #[test]
+    fn it_should_read_the_stop_notice_the_server_sends() {
+        let subscription: EmailSubscription = serde_json::from_str(
+            r#"{ "governed": true, "stopNotice": "Has llegado al límite de hoy. Puedes seguir enviando a la 01:00 (hora de Madrid)." }"#,
+        )
+        .expect("a subscription with a stop notice parses");
+        assert_eq!(
+            subscription.stop_notice.as_deref(),
+            Some(
+                "Has llegado al límite de hoy. Puedes seguir enviando a la 01:00 (hora de Madrid)."
+            )
         );
     }
 }

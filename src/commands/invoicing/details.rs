@@ -29,7 +29,7 @@ enum DetailsCommand {
     /// Cambia los datos de facturación del espacio. Solo administradores.
     ///
     /// Las próximas facturas salen con ellos. `--replace` pasa a estos datos
-    /// facturas ya emitidas: cada una recibe una rectificativa y otra nueva;
+    /// facturas ya emitidas, y cada una recibe una rectificativa y otra nueva;
     /// si con los datos nuevos corresponde menos IVA, se devuelve la
     /// diferencia. Antes de sustituir pregunta, salvo con `--yes`.
     Set(Box<SetDetailsArgs>),
@@ -73,11 +73,11 @@ struct SetDetailsArgs {
     #[arg(long, value_name = "CORREO")]
     email: String,
 
-    /// La dirección: calle y número.
+    /// La dirección, con calle y número.
     #[arg(long, value_name = "DIRECCIÓN")]
     line1: String,
 
-    /// Lo que sigue a la dirección: piso, puerta, oficina.
+    /// Lo que sigue a la dirección, como piso, puerta u oficina.
     #[arg(long, value_name = "DIRECCIÓN")]
     line2: Option<String>,
 
@@ -93,16 +93,16 @@ struct SetDetailsArgs {
     #[arg(long, value_name = "PROVINCIA")]
     state: Option<String>,
 
-    /// El país, con su código de dos letras: ES, PT, FR…
+    /// El país, con su código de dos letras (ES, PT, FR…).
     #[arg(long, value_name = "PAÍS", value_parser = country_code)]
     country: String,
 
-    /// El tipo de id fiscal, como lo nombra Stripe: `es_cif` para un NIF
-    /// español, `eu_vat` para un VAT de la UE.
+    /// El tipo de id fiscal, como lo nombra Stripe (`es_cif` para un NIF
+    /// español, `eu_vat` para un VAT de la UE).
     #[arg(long, value_name = "TIPO", requires = "tax_id")]
     tax_id_type: Option<String>,
 
-    /// El id fiscal: B12345678.
+    /// El id fiscal, como B12345678.
     #[arg(long, value_name = "ID", requires = "tax_id_type")]
     tax_id: Option<String>,
 
@@ -232,7 +232,7 @@ fn send_question_words(to: &str) -> String {
 
 fn missing_send_consent_words(to: &str) -> String {
     format!(
-        "mandar el enlace a {} sale de Fundaia: repite con --yes para confirmarlo, o mira antes el correo con --preview",
+        "mandar el enlace a {} sale de Fundaia, así que repite con --yes para confirmarlo, o mira antes el correo con --preview",
         sanitise::plain(to)
     )
 }
@@ -364,7 +364,7 @@ fn country_code(typed: &str) -> Result<String, String> {
         Ok(code.to_ascii_uppercase())
     } else {
         Err(format!(
-            "`{typed}` no es un código de país: escribe sus dos letras, como ES"
+            "`{typed}` no es un código de país. Escribe sus dos letras, como ES"
         ))
     }
 }
@@ -380,7 +380,7 @@ fn consent_for(replacing: usize, yes: bool, interactive: bool) -> Consent {
 
 fn missing_consent_words(replacing: usize) -> String {
     format!(
-        "sustituir {} emite rectificativas: repite con --yes para confirmarlo",
+        "sustituir {} emite rectificativas, así que repite con --yes para confirmarlo",
         invoices_words(replacing)
     )
 }
@@ -388,7 +388,7 @@ fn missing_consent_words(replacing: usize) -> String {
 fn question_words(documents: &[String]) -> String {
     let listed: Vec<String> = documents.iter().map(|id| sanitise::plain(id)).collect();
     format!(
-        "Vas a sustituir {} ({}): cada una recibe una rectificativa y otra nueva con estos datos (si corresponde menos IVA, se devuelve la diferencia).",
+        "Vas a sustituir {} ({}). Cada una recibe una rectificativa y otra nueva con estos datos (si corresponde menos IVA, se devuelve la diferencia).",
         invoices_words(documents.len()),
         listed.join(", ")
     )
@@ -458,7 +458,7 @@ fn refunded_words(refunded_micros: i64) -> String {
     if refunded_micros > 0 {
         amount_words(refunded_micros, "eur")
     } else {
-        "—".to_string()
+        String::new()
     }
 }
 
@@ -701,7 +701,7 @@ mod tests {
             .split_whitespace()
             .collect::<Vec<_>>()
             .join(" ");
-        assert_eq!(row, "fdc_1 FA-2026-0004 FA-2026-0005 —");
+        assert_eq!(row, "fdc_1 FA-2026-0004 FA-2026-0005");
     }
 
     #[test]
@@ -710,8 +710,8 @@ mod tests {
     }
 
     #[test]
-    fn it_should_write_a_dash_when_nothing_was_refunded() {
-        assert_eq!(refunded_words(0), "—");
+    fn it_should_write_nothing_when_nothing_was_refunded() {
+        assert_eq!(refunded_words(0), "");
     }
 
     fn link_with(arguments: &[&str]) -> Result<LinkArgs, clap::Error> {

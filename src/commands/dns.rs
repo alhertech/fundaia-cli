@@ -20,7 +20,7 @@ const ZONES_SHOWN: usize = 3;
 pub fn print_cleanup(cleanup: &DnsCleanup) {
     for record in &cleanup.removed {
         println!(
-            "  {} Registro DNS borrado: {}",
+            "  {} Borrado el registro DNS {}",
             theme::CHECK.style(theme::success()),
             described(record),
         );
@@ -28,7 +28,7 @@ pub fn print_cleanup(cleanup: &DnsCleanup) {
 
     for record in &cleanup.left {
         println!(
-            "  {} Sigue apuntando a Fundaia, bórralo en tu proveedor de DNS: {}",
+            "  {} Sigue apuntando a Fundaia. Bórralo en tu proveedor de DNS. Es {}",
             "!".style(theme::warning()),
             described(record).style(theme::strong()),
         );
@@ -37,7 +37,7 @@ pub fn print_cleanup(cleanup: &DnsCleanup) {
 
 fn described(record: &DnsRecordLine) -> String {
     format!(
-        "{} · {} → {}",
+        "{} ({}) → {}",
         sanitise::plain(&record.host),
         sanitise::plain(&record.kind),
         sanitise::plain(&record.content),
@@ -75,7 +75,7 @@ fn provider_lines(providers: &DnsProviders) -> Vec<String> {
     let how = if cloudflare.oauth {
         "con tu cuenta (autorizas en Cloudflare) o con un token de API"
     } else {
-        "solo con un token de API: esta instancia no tiene OAuth con Cloudflare"
+        "solo con un token de API, porque esta instancia no tiene OAuth con Cloudflare"
     };
     let mut lines = vec![format!(
         "  {}  {}",
@@ -85,7 +85,7 @@ fn provider_lines(providers: &DnsProviders) -> Vec<String> {
     if let Some(template) = cloudflare.token_template_url.as_deref() {
         lines.push(format!(
             "    {} {}",
-            "Plantilla del token:".style(theme::muted()),
+            "La plantilla del token está en".style(theme::muted()),
             sanitise::plain(template).style(theme::accent())
         ));
     }
@@ -141,7 +141,7 @@ fn detection_lines(detection: &DnsDetection) -> Vec<String> {
     match detection.connection.as_ref() {
         Some(connection) => {
             lines.push(format!(
-                "  {} Tu conexión «{}» llega a esa zona ({}).",
+                "  {} Tu conexión \"{}\" llega a esa zona ({}).",
                 theme::CHECK.style(theme::success()),
                 sanitise::plain(&connection.account_name),
                 sanitise::plain(&connection.id).style(theme::muted()),
@@ -169,7 +169,7 @@ fn detection_lines(detection: &DnsDetection) -> Vec<String> {
 
     if !detection.existing.is_empty() {
         lines.push(String::new());
-        lines.push(format!("  Hoy {host} ya tiene:"));
+        lines.push(format!("  Hoy {host} ya tiene estos registros."));
         for record in &detection.existing {
             lines.push(format!(
                 "    {}  {:<6} {}",
@@ -180,7 +180,7 @@ fn detection_lines(detection: &DnsDetection) -> Vec<String> {
         }
         lines.push(format!(
             "  {}",
-            "Con --auto no se toca: queda como conflicto hasta que lo reemplaces con `fundaia domains automate <id> --replace`."
+            "Con --auto no se toca, así que queda como conflicto hasta que lo reemplaces con `fundaia domains automate <id> --replace`."
                 .style(theme::muted())
         ));
     }
@@ -229,7 +229,7 @@ fn method_name(method: &str) -> String {
 
 fn zones_summary(zones: &[String]) -> String {
     if zones.is_empty() {
-        return "—".to_owned();
+        return "ninguna".to_owned();
     }
     let shown: Vec<String> = zones
         .iter()
@@ -292,13 +292,13 @@ fn token_from(typed: &str) -> Result<String> {
     let token = typed.trim();
     if token.is_empty() {
         return Err(Refused::invalid(
-            "la entrada estándar no traía ningún token: `fundaia dns connect cloudflare --token-stdin < token.txt`",
+            "la entrada estándar no traía ningún token. Pásalo con `fundaia dns connect cloudflare --token-stdin < token.txt`",
         )
         .into());
     }
     if token.len() as u64 > LONGEST_TOKEN || token.contains(char::is_whitespace) {
         return Err(Refused::invalid(
-            "eso no parece un token de API de Cloudflare: pasa solo el token, en una línea",
+            "eso no parece un token de API de Cloudflare. Pasa solo el token, en una línea",
         )
         .into());
     }
@@ -307,7 +307,7 @@ fn token_from(typed: &str) -> Result<String> {
 
 fn connected_lines(connection: &DnsConnection) -> Vec<String> {
     let mut lines = vec![format!(
-        "  {} {} conectado: «{}» ({})",
+        "  {} {} conectado con la cuenta \"{}\" ({})",
         theme::CHECK.style(theme::success()),
         provider_name(&connection.provider),
         sanitise::plain(&connection.account_name).style(theme::strong()),
@@ -377,7 +377,7 @@ fn browser_lines(page: &str, opened: bool, oauth: bool, template: Option<&str>) 
 
     if oauth {
         lines.push(
-            "  Allí pulsa «Conectar con Cloudflare», elige la cuenta que tiene tu dominio y autoriza a Fundaia a leer sus zonas y editar sus registros DNS."
+            "  Allí pulsa Conectar con Cloudflare, elige la cuenta que tiene tu dominio y autoriza a Fundaia a leer sus zonas y editar sus registros DNS."
                 .to_owned(),
         );
         lines.push(
@@ -386,13 +386,13 @@ fn browser_lines(page: &str, opened: bool, oauth: bool, template: Option<&str>) 
         );
     } else {
         lines.push(
-            "  Esta instancia no tiene OAuth con Cloudflare: allí pulsa «Pegar un token», créalo con la plantilla y pégalo."
+            "  Esta instancia no tiene OAuth con Cloudflare, así que allí pulsa Pegar un token, créalo con la plantilla y pégalo."
                 .to_owned(),
         );
         if let Some(template) = template {
             lines.push(format!(
                 "    {} {}",
-                "Plantilla del token:".style(theme::muted()),
+                "La plantilla del token está en".style(theme::muted()),
                 sanitise::plain(template).style(theme::accent())
             ));
         }
@@ -401,7 +401,7 @@ fn browser_lines(page: &str, opened: bool, oauth: bool, template: Option<&str>) 
     lines.push(String::new());
     lines.push(format!(
         "  {}",
-        "Sin navegador: `fundaia dns connect cloudflare --token-stdin < token.txt`. Después, `fundaia dns connections` la enseña."
+        "Sin navegador, usa `fundaia dns connect cloudflare --token-stdin < token.txt`. Después, `fundaia dns connections` la enseña."
             .style(theme::muted())
     ));
     lines
@@ -464,7 +464,7 @@ mod tests {
     fn it_should_describe_a_record_as_host_type_and_target() {
         assert_eq!(
             described(&cname()),
-            "empieza.alhertech.com · CNAME → cname.fundaia.com"
+            "empieza.alhertech.com (CNAME) → cname.fundaia.com"
         );
     }
 
@@ -591,7 +591,7 @@ mod tests {
             false,
             None
         )))
-        .contains("«Pegar un token»"));
+        .contains("pulsa Pegar un token"));
     }
 
     #[test]
@@ -602,7 +602,7 @@ mod tests {
             true,
             None
         )))
-        .contains("«Conectar con Cloudflare»"));
+        .contains("pulsa Conectar con Cloudflare"));
     }
 
     #[test]
@@ -634,6 +634,6 @@ mod tests {
     #[test]
     fn it_should_show_the_account_it_connected() {
         assert!(theme::silenced(|| joined(connected_lines(&connection())))
-            .contains("«Cuenta de ejemplo»"));
+            .contains("\"Cuenta de ejemplo\""));
     }
 }

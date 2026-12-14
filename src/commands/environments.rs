@@ -28,13 +28,13 @@ pub async fn list(client: &ApiClient, project_reference: &str, format: Format) -
             Cell::plain(
                 environment
                     .service_count
-                    .map_or_else(|| "—".to_owned(), |count| count.to_string()),
+                    .map_or_else(String::new, |count| count.to_string()),
             ),
             Cell::styled(
                 environment
                     .expires_at
                     .as_deref()
-                    .map_or_else(|| "—".to_owned(), until),
+                    .map_or_else(String::new, until),
                 theme::warning(),
             ),
             Cell::styled(environment_marks(environment), theme::muted()),
@@ -47,7 +47,7 @@ pub async fn list(client: &ApiClient, project_reference: &str, format: Format) -
 
 fn environment_marks(environment: &Environment) -> String {
     match (environment.is_default, environment.protected) {
-        (true, true) => "por defecto · protegido".to_owned(),
+        (true, true) => "por defecto, protegido".to_owned(),
         (true, false) => "por defecto".to_owned(),
         (false, true) => "protegido".to_owned(),
         (false, false) => String::new(),
@@ -106,7 +106,7 @@ pub async fn create(
         println!(
             "  {}",
             format!(
-                "Caduca {}: se borra solo, con todo lo que tenga.",
+                "Caduca {} y se borra solo, con todo lo que tenga.",
                 until(expires_at)
             )
             .style(theme::warning())
@@ -114,7 +114,7 @@ pub async fn create(
     }
     println!(
         "  {}",
-        "Los volúmenes empiezan vacíos: fundaia env copy-data los llena desde otro entorno."
+        "Los volúmenes empiezan vacíos. Llénalos desde otro entorno con fundaia env copy-data."
             .style(theme::muted())
     );
     println!(
@@ -171,7 +171,7 @@ pub async fn remove(
         && confirmation != Some(environment.slug.as_str())
     {
         return Err(exit::Refused::invalid(format!(
-            "eliminar el entorno `{}` borra sus servicios, sus volúmenes con lo que tengan dentro y sus copias: repite su nombre con --confirm {}",
+            "eliminar el entorno `{}` borra sus servicios, sus volúmenes con lo que tengan dentro y sus copias. Repite su nombre con --confirm {}",
             environment.name, environment.slug,
         ))
         .into());
@@ -223,7 +223,7 @@ pub async fn expire(
             theme::CHECK.style(theme::success()),
             sanitise::plain(&environment.name).style(theme::strong()),
             until(expires_at),
-            format!("({expires_at}): se borra solo, con todo lo que tenga").style(theme::muted()),
+            format!("({expires_at}) y se borra solo, con todo lo que tenga").style(theme::muted()),
         ),
         None => println!(
             "  {} {} ya no caduca",
@@ -270,7 +270,7 @@ pub async fn promote(
         theme::ARROW.style(theme::muted()),
         sanitise::plain(&plan.to.name).style(theme::strong()),
         if request.dry_run {
-            "  (plan: no cambia nada)"
+            "  (solo el plan, no cambia nada)"
         } else {
             ""
         }
@@ -335,7 +335,7 @@ fn promotion_word(status: &str) -> (&'static str, owo_colors::Style) {
 
 fn image_label(image: Option<&PromotedImage>) -> String {
     let Some(image) = image else {
-        return "—".to_owned();
+        return "sin imagen".to_owned();
     };
     if let Some(tag) = &image.git_tag {
         return format!("#{} {tag}", image.number);
@@ -384,7 +384,7 @@ pub async fn copy_data(
         let confirmation = request.confirmation.unwrap_or_default();
         if !confirms_target(&target, confirmation) {
             return Err(exit::Refused::invalid(format!(
-                "copiar datos a `{}` sustituye lo que tienen sus volúmenes (antes se hace una copia de seguridad): repite su nombre con --confirm {}",
+                "copiar datos a `{}` sustituye lo que tienen sus volúmenes (antes se hace una copia de seguridad). Repite su nombre con --confirm {}",
                 target.name,
                 if target.is_default {
                     &target.name
@@ -417,7 +417,7 @@ pub async fn copy_data(
         theme::ARROW.style(theme::muted()),
         sanitise::plain(&plan.to.name).style(theme::strong()),
         if request.dry_run {
-            "  (plan: no cambia nada)"
+            "  (solo el plan, no cambia nada)"
         } else {
             ""
         }
@@ -429,7 +429,7 @@ pub async fn copy_data(
     for step in &plan.services {
         table.push(data_copy_row(step));
     }
-    table.print_or("  Ningún servicio tiene volúmenes: no hay datos que copiar.");
+    table.print_or("  Ningún servicio tiene volúmenes, así que no hay datos que copiar.");
 
     let safety: Vec<&str> = plan
         .services
@@ -441,7 +441,7 @@ pub async fn copy_data(
         println!(
             "  {}",
             format!(
-                "Lo que había quedó en {}: fundaia backups restore lo devuelve.",
+                "Lo que había quedó en {}. Recupéralo con fundaia backups restore.",
                 safety.join(", ")
             )
             .style(theme::muted())
@@ -514,7 +514,7 @@ pub async fn diff(
     println!();
     println!(
         "  {}",
-        "Los secretos no se muestran: se comparan por su huella.".style(theme::muted())
+        "Los secretos no se muestran. Se comparan por su huella.".style(theme::muted())
     );
     println!();
     Ok(())
@@ -558,14 +558,14 @@ fn difference_rows(difference: &VariableDifference) -> Vec<Vec<Cell>> {
             Cell::styled("-", theme::danger()),
             Cell::plain(one.key.clone()),
             side_cell(&one.kind, one.value.as_deref(), theme::danger()),
-            Cell::styled("—", theme::muted()),
+            Cell::styled("", theme::muted()),
         ]
     });
     let added = difference.only_in_to.iter().map(|one| {
         vec![
             Cell::styled("+", theme::success()),
             Cell::plain(one.key.clone()),
-            Cell::styled("—", theme::muted()),
+            Cell::styled("", theme::muted()),
             side_cell(&one.kind, one.value.as_deref(), theme::success()),
         ]
     });
@@ -707,8 +707,8 @@ mod tests {
     }
 
     #[test]
-    fn it_should_say_nothing_runs_yet() {
-        assert_eq!(image_label(None), "—");
+    fn it_should_say_no_image_runs_yet() {
+        assert_eq!(image_label(None), "sin imagen");
     }
 
     #[test]

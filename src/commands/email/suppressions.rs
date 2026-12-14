@@ -18,7 +18,7 @@ pub struct SuppressionsArgs {
 
 #[derive(Subcommand)]
 enum SuppressionsCommand {
-    /// Las direcciones a las que no se envía: rebotaron, se quejaron, se dieron
+    /// Las direcciones a las que no se envía porque rebotaron, se quejaron, se dieron
     /// de baja o las pusiste tú.
     List {
         /// Parte de la dirección.
@@ -121,7 +121,7 @@ pub async fn run(
                 confirm.as_deref(),
                 &[address],
                 format!(
-                    "si `{address}` rebotó o se quejó, volver a escribirle daña la reputación del dominio: repítela con --confirm {address}"
+                    "si `{address}` rebotó o se quejó, volver a escribirle daña la reputación del dominio. Repítela con --confirm {address}"
                 ),
             )?;
             client.remove_email_suppression(project_id, address).await?;

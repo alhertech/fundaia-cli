@@ -32,7 +32,7 @@ enum TemplatesCommand {
     /// variable. Se envía con ella cuando se publica.
     Create(TemplateFields),
 
-    /// Una plantilla: asunto, remitente, variables y su texto.
+    /// Una plantilla con su asunto, remitente, variables y texto.
     Show {
         /// Su id, alias o nombre.
         #[arg(value_name = "PLANTILLA")]
@@ -54,7 +54,7 @@ enum TemplatesCommand {
         fields: TemplateFields,
     },
 
-    /// Publica el borrador: lo que se envíe con la plantilla desde ahora lo usa.
+    /// Publica el borrador, y lo que se envíe con la plantilla desde ahora lo usa.
     Publish {
         /// Su id, alias o nombre.
         #[arg(value_name = "PLANTILLA")]
@@ -101,7 +101,7 @@ struct TemplateFields {
     #[arg(long, value_name = "NOMBRE")]
     name: Option<String>,
 
-    /// Un alias para enviar con él en vez del id: minúsculas, números, - y _.
+    /// Un alias para enviar con él en vez del id, con minúsculas, números, - y _.
     #[arg(long, value_name = "ALIAS")]
     alias: Option<String>,
 
@@ -241,7 +241,7 @@ fn template_line(template: &EmailTemplate) -> String {
         .map(|alias| format!(" ({alias})"))
         .unwrap_or_default();
     format!(
-        "{}{} · {}",
+        "{}{}, {}",
         sanitise::plain(&template.name).style(theme::strong()),
         sanitise::plain(&alias).style(theme::muted()),
         publication_word(template)
@@ -275,7 +275,7 @@ fn print_template(template: &EmailTemplate) {
     {
         Some(text) => print_body(text),
         None => hint(&format!(
-            "Solo tiene HTML: fundaia email templates show {} --html",
+            "Solo tiene HTML. Míralo con fundaia email templates show {} --html",
             template.id
         )),
     }
@@ -311,7 +311,9 @@ pub async fn run(
                     Cell::styled(time::when(&template.updated_at), theme::muted()),
                 ]);
             }
-            table.print_or("  Ninguna plantilla todavía: fundaia email templates create --name …");
+            table.print_or(
+                "  Ninguna plantilla todavía. Crea una con fundaia email templates create --name …",
+            );
             Ok(())
         }
         Some(TemplatesCommand::Create(fields)) => {
@@ -361,7 +363,7 @@ pub async fn run(
             );
             if body.as_object().is_none_or(Map::is_empty) {
                 return Err(Refused::invalid(
-                    "nada que cambiar: usa --name, --alias, --subject, --from, --reply-to, --html, --text o --fallback",
+                    "nada que cambiar. Usa --name, --alias, --subject, --from, --reply-to, --html, --text o --fallback",
                 )
                 .into());
             }
@@ -427,7 +429,7 @@ pub async fn run(
                 confirm.as_deref(),
                 &accepted,
                 format!(
-                    "borrar `{}` hace fallar lo que se envíe con ella: repite su nombre con --confirm {}",
+                    "borrar `{}` hace fallar lo que se envíe con ella. Repite su nombre con --confirm {}",
                     found.name,
                     found.alias.as_deref().unwrap_or(&found.name)
                 ),

@@ -18,7 +18,7 @@ const RULES: &str = "## Reglas para el agente
 
 pub fn render(root: &Command) -> String {
     format!(
-        "---\nname: fundaia\ndescription: Operar la plataforma de despliegue Fundaia con la CLI `fundaia`: proyectos, servicios, despliegues, variables, logs, diagnóstico, arreglos con Claude Code, vulnerabilidades e issues. Úsala cuando haya que desplegar, investigar un fallo o cambiar algo en Fundaia.\n---\n\n<!-- generada por fundaia {version}; `fundaia skill install` la regenera -->\n\n{GUIDE}\n\n## Comandos\n\n{commands}\n\n{RULES}\n",
+        "---\nname: fundaia\ndescription: Operar la plataforma de despliegue Fundaia (proyectos, servicios, despliegues, variables, logs, diagnóstico, arreglos con Claude Code, vulnerabilidades e issues) con la CLI `fundaia`. Úsala cuando haya que desplegar, investigar un fallo o cambiar algo en Fundaia.\n---\n\n<!-- generada por fundaia {version}; `fundaia skill install` la regenera -->\n\n{GUIDE}\n\n## Comandos\n\n{commands}\n\n{RULES}\n",
         version = env!("CARGO_PKG_VERSION"),
         commands = schema::reference(root),
     )

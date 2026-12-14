@@ -9,6 +9,7 @@ use crate::api::models::{
 use crate::commands::domain_automation;
 use crate::output::{self, Format};
 use crate::render::diff;
+use crate::render::number;
 use crate::render::table::{short_sha, truncate, Cell, Table};
 use crate::render::time;
 use crate::render::time::{elapsed, format_millis};
@@ -40,7 +41,7 @@ pub async fn status(client: &ApiClient, format: Format) -> Result<()> {
         let note = if version.platform == mine {
             String::new()
         } else {
-            format!(" · este binario es {mine}")
+            format!(", este binario es {mine}")
         };
 
         println!(
@@ -51,7 +52,7 @@ pub async fn status(client: &ApiClient, format: Format) -> Result<()> {
     }
 
     println!(
-        "  {} proyectos · {} servicios · {} en marcha",
+        "  {} proyectos, {} servicios, {} en marcha",
         projects.len().style(theme::strong()),
         services.style(theme::strong()),
         if online == services && services > 0 {
@@ -164,15 +165,12 @@ pub async fn services(client: &ApiClient, project_reference: &str, format: Forma
                     .repo_full_name
                     .clone()
                     .or_else(|| service.brand.clone())
-                    .unwrap_or_else(|| "—".to_owned()),
+                    .unwrap_or_default(),
                 theme::muted(),
             ),
-            Cell::styled(
-                service.host.clone().unwrap_or_else(|| "—".to_owned()),
-                theme::muted(),
-            ),
+            Cell::styled(service.host.clone().unwrap_or_default(), theme::muted()),
             Cell::plain(if dependencies.is_empty() {
-                "—".to_owned()
+                String::new()
             } else {
                 dependencies.join(", ")
             }),
@@ -224,7 +222,7 @@ pub async fn service(
         );
     }
     println!(
-        "  {} {} MB · {} CPU · {}",
+        "  {} {} MB, {} CPU, {}",
         "recursos".style(theme::muted()),
         detail.environment.memory_mb,
         detail.environment.cpus,
@@ -253,7 +251,10 @@ pub async fn service(
             "  {} {}",
             "acceso".style(theme::muted()),
             match &maintenance.message {
-                Some(message) => format!("en mantenimiento: {}", sanitise::plain(message)),
+                Some(message) => format!(
+                    "en mantenimiento, con el mensaje \"{}\"",
+                    sanitise::plain(message)
+                ),
                 None => "en mantenimiento".to_owned(),
             }
             .style(theme::warning()),
@@ -268,7 +269,7 @@ pub async fn service(
         println!(
             "  {} protegido con contraseña ({})",
             "acceso".style(theme::muted()),
-            sanitise::plain(protection.username.as_deref().unwrap_or("—")),
+            sanitise::plain(protection.username.as_deref().unwrap_or("sin usuario")),
         );
     }
     if let Some(allowlist) = detail
@@ -360,7 +361,7 @@ fn capability_glance(capabilities: &ServiceCapabilities) -> Option<String> {
         parts.push(endpoint.path.clone());
     }
 
-    (!parts.is_empty()).then(|| sanitise::plain(&parts.join(" · ")))
+    (!parts.is_empty()).then(|| sanitise::plain(&parts.join(", ")))
 }
 
 fn what_shipped(deployment: &Deployment) -> String {
@@ -405,7 +406,7 @@ pub async fn history(
             ),
             Cell::styled(
                 if deployment.no_cache {
-                    format!("{} · sin caché", deployment.trigger)
+                    format!("{}, sin caché", deployment.trigger)
                 } else {
                     deployment.trigger.clone()
                 },
@@ -416,7 +417,7 @@ pub async fn history(
                     .commit_sha
                     .as_ref()
                     .map(|sha| short_sha(sha).to_owned())
-                    .unwrap_or_else(|| "—".to_owned()),
+                    .unwrap_or_default(),
                 theme::muted(),
             ),
             Cell::plain(duration),
@@ -426,7 +427,7 @@ pub async fn history(
                     .as_ref()
                     .or(deployment.commit_subject.as_ref())
                     .map(String::as_str)
-                    .unwrap_or("—"),
+                    .unwrap_or(""),
                 52,
             )),
         ]);
@@ -521,7 +522,7 @@ fn print_commit_heading(change: &crate::api::models::CommitChange) {
         .as_ref()
         .map(|account| account.login.clone())
         .or_else(|| change.author_name.clone())
-        .unwrap_or_else(|| "—".to_owned());
+        .unwrap_or_else(|| "autor desconocido".to_owned());
 
     println!(
         "{} {}",
@@ -531,7 +532,7 @@ fn print_commit_heading(change: &crate::api::models::CommitChange) {
     println!(
         "{}",
         format!(
-            "{author} · {} · {} ficheros · +{} −{}",
+            "{author}, {}, {} ficheros, +{} −{}",
             change.repo_full_name,
             change.files.len(),
             change.additions,
@@ -614,15 +615,15 @@ pub fn format_money(micros: u64) -> String {
 
     let dollars = micros as f64 / 1e6;
     if dollars < 0.01 {
-        format!("${dollars:.4}")
+        format!("{} $", number::decimal(dollars, 4))
     } else {
-        format!("${dollars:.2}")
+        format!("{} $", number::decimal(dollars, 2))
     }
 }
 
 pub fn format_tokens(value: u64) -> String {
     if value >= 1_000_000 {
-        format!("{:.1} M", value as f64 / 1e6)
+        format!("{} M", number::decimal(value as f64 / 1e6, 1))
     } else if value >= 1000 {
         format!("{} k", value / 1000)
     } else {
@@ -677,7 +678,7 @@ pub async fn consumption(
 
     for prompt in &page.recent {
         table.push(vec![
-            Cell::plain(time::relative_time(&prompt.at).unwrap_or_else(|| "—".to_string())),
+            Cell::plain(time::when(&prompt.at)),
             Cell::styled(truncate(&prompt.model, 24), theme::muted()),
             Cell::plain(format_tokens(prompt.tokens.total())),
             Cell::styled(format_millis(prompt.duration_ms as i64), theme::muted()),
@@ -752,7 +753,7 @@ pub async fn agent_activity(
                 };
                 println!(
                     "    {} {}",
-                    format!("· {state}").style(theme::muted()),
+                    format!("({state})").style(theme::muted()),
                     truncate(&first_line(&request.prompt_excerpt), 64),
                 );
             }
@@ -769,7 +770,7 @@ pub async fn agent_activity(
 
     for request in &page.entries {
         table.push(vec![
-            Cell::plain(time::relative_time(&request.at).unwrap_or_else(|| "—".to_string())),
+            Cell::plain(time::when(&request.at)),
             Cell::styled(outcome_label(request), outcome_style(&request.outcome)),
             Cell::styled(truncate(&request.route, 8), theme::muted()),
             Cell::plain(truncate(&first_line(&request.prompt_excerpt), 48)),
@@ -800,7 +801,7 @@ fn outcome_label(request: &crate::api::models::AgentRequest) -> String {
     };
 
     match &request.detail {
-        Some(detail) if !detail.is_empty() => format!("{word} · {detail}"),
+        Some(detail) if !detail.is_empty() => format!("{word}: {detail}"),
         _ => word.to_string(),
     }
 }
@@ -816,7 +817,7 @@ fn outcome_style(outcome: &str) -> owo_colors::Style {
 fn first_line(excerpt: &str) -> String {
     match excerpt.lines().next() {
         Some(line) if !line.trim().is_empty() => line.trim().to_string(),
-        _ => "—".to_string(),
+        _ => String::new(),
     }
 }
 
@@ -889,8 +890,8 @@ pub async fn variables(
 
     for (variable, revealed) in variables.iter().zip(revealed) {
         let value = match revealed {
-            Some(answer) => answer.unwrap_or_else(|_| "—".to_owned()),
-            None if variable.is_sealed() => "sellada · solo se puede borrar".to_owned(),
+            Some(answer) => answer.unwrap_or_else(|_| "no disponible".to_owned()),
+            None if variable.is_sealed() => "sellada, solo se puede borrar".to_owned(),
             None => variable
                 .preview
                 .clone()
@@ -1026,7 +1027,7 @@ pub async fn verify_domain(client: &ApiClient, domain_id: &str, format: Format) 
 
     if domain.steps.is_none() {
         println!(
-            "{} no es un dominio personalizado: no hay nada que comprobar.",
+            "{} no es un dominio personalizado, así que no hay nada que comprobar.",
             domain.host.style(theme::strong()),
         );
         return Ok(());
@@ -1089,9 +1090,9 @@ pub(crate) fn print_domain_steps(domain: &Domain) -> Option<&[DomainStep]> {
     for step in steps {
         let (mark, style) = match step.state.as_str() {
             "done" => ("✓", theme::success()),
-            "working" => ("·", theme::accent()),
+            "working" => ("…", theme::accent()),
             "blocked" => ("✗", theme::danger()),
-            _ => ("·", theme::muted()),
+            _ => (theme::PENDING, theme::muted()),
         };
 
         println!(
@@ -1206,7 +1207,7 @@ pub async fn recipe(
         "  {}  {}",
         recipe.builder.style(theme::strong()),
         match recipe.source.as_str() {
-            "edited" => "editado a mano — no se vuelve a generar".to_owned(),
+            "edited" => "editado a mano, así que no se vuelve a generar".to_owned(),
             _ => "generado".to_owned(),
         }
         .style(theme::muted()),
@@ -1246,7 +1247,7 @@ pub fn human_size(bytes: u64) -> String {
     if unit == 0 {
         format!("{bytes} B")
     } else {
-        format!("{size:.1} {}", UNITS[unit])
+        format!("{} {}", number::decimal(size, 1), UNITS[unit])
     }
 }
 
@@ -1273,10 +1274,7 @@ pub async fn activity(
 
     for entry in &entries {
         table.push(vec![
-            Cell::styled(
-                time::relative_time(&entry.at).unwrap_or_else(|| "—".to_string()),
-                theme::muted(),
-            ),
+            Cell::styled(time::when(&entry.at), theme::muted()),
             Cell::styled(
                 entry
                     .actor
@@ -1319,7 +1317,7 @@ pub async fn service_config(
         "  {}  {}",
         page.config.container_path.style(theme::strong()),
         match page.config.source.as_str() {
-            "edited" => "editado a mano — el formulario ya no lo sobrescribe".to_owned(),
+            "edited" => "editado a mano, así que el formulario ya no lo sobrescribe".to_owned(),
             _ => "generado desde el formulario".to_owned(),
         }
         .style(theme::muted()),
@@ -1419,10 +1417,7 @@ pub async fn sign_ins(client: &ApiClient, limit: usize, format: Format) -> Resul
 
     for entry in &entries {
         table.push(vec![
-            Cell::styled(
-                time::relative_time(&entry.at).unwrap_or_else(|| "—".to_string()),
-                theme::muted(),
-            ),
+            Cell::styled(time::when(&entry.at), theme::muted()),
             Cell::plain(sign_in_method(&entry.method)),
             Cell::styled(
                 sign_in_outcome(&entry.outcome),
@@ -1434,10 +1429,7 @@ pub async fn sign_ins(client: &ApiClient, limit: usize, format: Format) -> Resul
                 },
             ),
             Cell::plain(entry.client_address.clone()),
-            Cell::styled(
-                entry.device.clone().unwrap_or_else(|| "—".to_string()),
-                theme::muted(),
-            ),
+            Cell::styled(entry.device.clone().unwrap_or_default(), theme::muted()),
         ]);
     }
 
@@ -1467,17 +1459,9 @@ pub async fn auth_sessions(client: &ApiClient, format: Format) -> Result<()> {
                 session.id.chars().take(12).collect::<String>(),
                 theme::muted(),
             ),
-            Cell::plain(session.device.clone().unwrap_or_else(|| "—".to_string())),
-            Cell::plain(
-                session
-                    .client_address
-                    .clone()
-                    .unwrap_or_else(|| "—".to_string()),
-            ),
-            Cell::styled(
-                time::relative_time(&session.last_seen_at).unwrap_or_else(|| "—".to_string()),
-                theme::muted(),
-            ),
+            Cell::plain(session.device.clone().unwrap_or_default()),
+            Cell::plain(session.client_address.clone().unwrap_or_default()),
+            Cell::styled(time::when(&session.last_seen_at), theme::muted()),
             Cell::styled(
                 if session.current {
                     "esta".to_string()
@@ -1574,7 +1558,7 @@ pub async fn repository_access(
         _ => println!(
             "  {}",
             format!(
-                "GitHub no publica su correo: fundaia access request {project_reference} {service_reference} --email <correo>"
+                "GitHub no publica su correo. Mándale el enlace con fundaia access request {project_reference} {service_reference} --email <correo>"
             )
             .style(theme::muted())
         ),
@@ -1623,7 +1607,7 @@ pub async fn approvals(
                     .author_login
                     .clone()
                     .map(|login| format!("@{login}"))
-                    .unwrap_or_else(|| "—".to_string()),
+                    .unwrap_or_default(),
             ),
             Cell::plain(reason_label(&approval.reason).to_string()),
             Cell::styled(
@@ -1644,7 +1628,7 @@ pub async fn approvals(
     println!();
     println!(
         "  {}",
-        "fundaia approve <id> despliega · fundaia reject <id> lo descarta para siempre"
+        "fundaia approve <id> despliega; fundaia reject <id> lo descarta para siempre"
             .style(theme::muted())
     );
     Ok(())
@@ -1742,12 +1726,11 @@ pub async fn autofix(
                 },
             ),
             Cell::plain(run.step.clone()),
-            Cell::plain(format!("{:.2} €", run.cost_micros as f64 / 1_000_000.0)),
-            Cell::plain(
-                run.pull_request_url
-                    .clone()
-                    .unwrap_or_else(|| "—".to_owned()),
-            ),
+            Cell::plain(format!(
+                "{} €",
+                number::decimal(run.cost_micros as f64 / 1_000_000.0, 2)
+            )),
+            Cell::plain(run.pull_request_url.clone().unwrap_or_default()),
             Cell::plain(time::when(&run.started_at)),
         ]);
     }
@@ -1797,7 +1780,7 @@ pub async fn canvas(
             Cell::plain(node.y.to_string()),
             Cell::styled(
                 if dependencies.is_empty() {
-                    "—".to_owned()
+                    String::new()
                 } else {
                     dependencies.join(", ")
                 },
@@ -1941,7 +1924,7 @@ mod tests {
 
         assert_eq!(
             capability_glance(&offered).as_deref(),
-            Some("next 15 · :3000 · /api/users")
+            Some("next 15, :3000, /api/users")
         );
     }
 
@@ -2034,12 +2017,12 @@ mod tests {
 
     #[test]
     fn it_should_show_four_decimals_under_a_cent() {
-        assert_eq!(format_money(3_400), "$0.0034");
+        assert_eq!(format_money(3_400), "0,0034 $");
     }
 
     #[test]
     fn it_should_show_two_decimals_above_a_cent() {
-        assert_eq!(format_money(1_250_000), "$1.25");
+        assert_eq!(format_money(1_250_000), "1,25 $");
     }
 
     #[test]
@@ -2054,7 +2037,7 @@ mod tests {
 
     #[test]
     fn it_should_abbreviate_millions_of_tokens() {
-        assert_eq!(format_tokens(2_400_000), "2.4 M");
+        assert_eq!(format_tokens(2_400_000), "2,4 M");
     }
 
     #[test]

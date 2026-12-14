@@ -433,9 +433,8 @@ fn it_should_print_the_payment_link_of_a_created_plan() {
         "--included",
         "45",
     ]);
-    assert!(
-        stdout_of(&output).contains("Enlace de pago: https://panel.example.test/pagar/tok_norte")
-    );
+    assert!(stdout_of(&output)
+        .contains("El enlace de pago es https://panel.example.test/pagar/tok_norte"));
 }
 
 #[test]

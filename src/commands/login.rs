@@ -101,7 +101,7 @@ pub async fn run(url: &str, profile_name: &str, open_browser: bool) -> Result<()
 fn profile_hint(saved: &str, current: Option<&str>) -> Option<String> {
     match current {
         Some(current) if current != saved => Some(format!(
-            "Sigues usando `{current}`. Para este perfil: `--profile {saved}` en un comando, o `fundaia use {saved}`."
+            "Sigues usando `{current}`. Para usar este perfil, pon `--profile {saved}` en un comando o ejecuta `fundaia use {saved}`."
         )),
         _ => None,
     }
@@ -122,7 +122,7 @@ async fn wait_for_token(client: &ApiClient, started: &StartedAuthorization) -> R
     loop {
         tokio::time::sleep(interval).await;
         if tokio::time::Instant::now() > deadline {
-            bail!("nobody authorised the request in time — run `fundaia login` again");
+            bail!("nobody authorised the request in time; run `fundaia login` again");
         }
 
         let collected: CollectedAuthorization = client
@@ -140,8 +140,8 @@ async fn wait_for_token(client: &ApiClient, started: &StartedAuthorization) -> R
                 })
             }
             "denied" => bail!("the request was rejected in the browser"),
-            "expired" => bail!("the code expired — run `fundaia login` again"),
-            other => bail!("the server answered with an unexpected status: {other}"),
+            "expired" => bail!("the code expired; run `fundaia login` again"),
+            other => bail!("the server answered with an unexpected status ({other})"),
         }
     }
 }
@@ -204,7 +204,7 @@ pub fn logout(profile_name: Option<&str>) -> Result<()> {
     );
     println!(
         "  {}",
-        "El token sigue siendo válido: revócalo en la web si quieres retirarlo del todo."
+        "El token sigue siendo válido. Revócalo en la web si quieres retirarlo del todo."
             .style(theme::muted())
     );
 

@@ -63,7 +63,7 @@ pub async fn run(
 
     if !format.is_json() {
         println!(
-            "  {} {} · peticiones en vivo · Ctrl-C para salir",
+            "  {} Peticiones en vivo de {} (Ctrl-C para salir)",
             theme::ARROW.style(theme::accent()),
             sanitise::plain(&service.name).style(theme::strong()),
         );
@@ -111,16 +111,16 @@ pub fn render_request(request: &InspectedRequest) -> String {
 fn summary_line(summary: &RequestSummary, capacity: u32) -> String {
     let millis = |value: Option<u64>| {
         value.map_or_else(
-            || "—".to_owned(),
+            || "sin datos".to_owned(),
             |millis| time::format_millis(i64::try_from(millis).unwrap_or(i64::MAX)),
         )
     };
     let errors = summary
         .server_error_percent
-        .map_or_else(|| "—".to_owned(), |percent| format!("{percent} %"));
+        .map_or_else(|| "sin datos".to_owned(), |percent| format!("{percent} %"));
 
     format!(
-        "{} {} · p50 {} · p95 {} · 5xx {}",
+        "{} {}, p50 {}, p95 {}, 5xx {}",
         summary.total.style(theme::strong()),
         if summary.total == 1 {
             "petición".to_owned()
@@ -229,7 +229,7 @@ mod tests {
         };
         assert_eq!(
             theme::silenced(|| summary_line(&summary, 500)),
-            "42 peticiones (de las últimas 500) · p50 12ms · p95 230ms · 5xx 2.4 %"
+            "42 peticiones (de las últimas 500), p50 12ms, p95 230ms, 5xx 2.4 %"
         );
     }
 }

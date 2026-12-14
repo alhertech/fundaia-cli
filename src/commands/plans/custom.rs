@@ -18,7 +18,7 @@ const MEGABYTES_PER_GIGABYTE: u64 = 1024;
 
 #[derive(Subcommand)]
 pub enum CustomPlanCommand {
-    /// Los planes a medida de la instancia: para qué espacio, su cuota, el uso
+    /// Los planes a medida de la instancia, con su espacio, su cuota, el uso
     /// que incluye, sus límites, cuándo caduca la oferta y si está ofrecido,
     /// caducado, contratado o archivado. Debajo, el enlace de pago de cada uno
     /// ofrecido.
@@ -28,7 +28,7 @@ pub enum CustomPlanCommand {
     ///
     /// Aparece solo en Facturación de ese espacio, como una opción más con su
     /// botón de pago, y trae un enlace de pago que se puede mandar a quien no
-    /// tiene cuenta. La oferta dura 7 días: después caduca y deja de poder
+    /// tiene cuenta. La oferta dura 7 días. Después caduca y deja de poder
     /// pagarse hasta que `renew` la vuelva a ofrecer. Si el espacio ya tenía
     /// otro ofrecido sin contratar, ese se archiva. Un límite que no pases
     /// queda sin límite.
@@ -52,7 +52,7 @@ pub enum CustomPlanCommand {
         id: String,
     },
 
-    /// Archiva un plan a medida: deja de ofrecerse. No se puede archivar uno
+    /// Archiva un plan a medida, que deja de ofrecerse. No se puede archivar uno
     /// que alguien tiene contratado.
     Archive {
         /// El plan, por el id que da `list` (cpl_…).
@@ -63,7 +63,7 @@ pub enum CustomPlanCommand {
 
 #[derive(Args)]
 pub struct CreateArgs {
-    /// El espacio del cliente: su id (wsp_…), slug o nombre.
+    /// El espacio del cliente, por su id (wsp_…), slug o nombre.
     #[arg(value_name = "ESPACIO")]
     workspace: String,
 
@@ -71,11 +71,11 @@ pub struct CreateArgs {
     #[arg(long, value_name = "NOMBRE")]
     name: String,
 
-    /// La cuota al mes, en euros con el IVA incluido: `45`, `45,50` o `45.50`.
+    /// La cuota al mes, en euros con el IVA incluido, como `45`, `45,50` o `45.50`.
     #[arg(long, value_name = "EUROS")]
     monthly: Cents,
 
-    /// El uso que incluye la cuota, en euros: `45`, `45,50` o `45.50`. Lo que
+    /// El uso que incluye la cuota, en euros, como `45`, `45,50` o `45.50`. Lo que
     /// pase de ahí se cobra por lo que se usa.
     #[arg(long, value_name = "EUROS")]
     included: Cents,
@@ -94,11 +94,11 @@ pub struct UpdateArgs {
     #[arg(long, value_name = "NOMBRE")]
     name: Option<String>,
 
-    /// La cuota al mes, en euros con el IVA incluido: `45`, `45,50` o `45.50`.
+    /// La cuota al mes, en euros con el IVA incluido, como `45`, `45,50` o `45.50`.
     #[arg(long, value_name = "EUROS")]
     monthly: Option<Cents>,
 
-    /// El uso que incluye la cuota, en euros: `45`, `45,50` o `45.50`.
+    /// El uso que incluye la cuota, en euros, como `45`, `45,50` o `45.50`.
     #[arg(long, value_name = "EUROS")]
     included: Option<Cents>,
 
@@ -108,11 +108,11 @@ pub struct UpdateArgs {
 
 #[derive(Args)]
 pub struct LimitArgs {
-    /// La memoria máxima de cada servicio, en MB: `4096` son 4 GB.
+    /// La memoria máxima de cada servicio, en MB (`4096` son 4 GB).
     #[arg(long = "memory-mb", value_name = "MB", value_parser = clap::value_parser!(u64).range(1..))]
     memory_mb: Option<u64>,
 
-    /// Las vCPU máximas de cada servicio: `4`, o `0.5` para media.
+    /// Las vCPU máximas de cada servicio, como `4`, o `0.5` para media.
     #[arg(long, value_name = "VCPU", value_parser = positive_cpus)]
     cpus: Option<f64>,
 
@@ -133,7 +133,7 @@ fn positive_cpus(typed: &str) -> Result<f64, String> {
         .ok()
         .filter(|cpus| cpus.is_finite() && *cpus > 0.0)
         .ok_or_else(|| {
-            format!("`{typed}` no es un número de vCPU: escribe, por ejemplo, `4` o `0.5`")
+            format!("`{typed}` no es un número de vCPU. Escribe, por ejemplo, `4` o `0.5`")
         })
 }
 
@@ -189,7 +189,7 @@ async fn update(client: &ApiClient, args: UpdateArgs, format: Format) -> Result<
     let fields = change_fields(&args)?;
     if fields == CustomPlanFields::default() {
         return Err(Refused::invalid(
-            "no hay nada que cambiar: pasa al menos una opción, como --name, --monthly, --included o un límite",
+            "no hay nada que cambiar. Pasa al menos una opción, como --name, --monthly, --included o un límite",
         )
         .into());
     }
@@ -225,10 +225,10 @@ async fn archive(client: &ApiClient, id: &str, format: Format) -> Result<()> {
     }
     let name = answer.map_or_else(
         || id.to_owned(),
-        |answer| format!("«{}»", sanitise::plain(&answer.body.name)),
+        |answer| format!("\"{}\"", sanitise::plain(&answer.body.name)),
     );
     println!(
-        "  {} Plan a medida {name} archivado: ya no se ofrece.",
+        "  {} Plan a medida {name} archivado. Ya no se ofrece.",
         theme::CHECK.style(theme::success())
     );
     Ok(())
@@ -243,7 +243,7 @@ async fn workspace_id_of(client: &ApiClient, reference: &str) -> Result<String> 
             Ok(reference.to_owned())
         }
         Err(error) if classify(&error) == Exit::NotFound => Err(Refused::not_found(format!(
-            "no estás en ningún espacio llamado `{reference}`: para el de un cliente, usa su id (wsp_…)"
+            "no estás en ningún espacio llamado `{reference}`. Para el de un cliente, usa su id (wsp_…)"
         ))
         .into()),
         Err(error) => Err(error),
@@ -291,7 +291,7 @@ fn status_cell(status: CustomPlanStatus) -> Cell {
         CustomPlanStatus::Subscribed => Cell::styled("contratado", theme::success()),
         CustomPlanStatus::Archived => Cell::styled("archivado", theme::muted()),
         CustomPlanStatus::Expired => Cell::styled("caducado", theme::danger()),
-        CustomPlanStatus::Unknown => Cell::styled("—", theme::muted()),
+        CustomPlanStatus::Unknown => Cell::styled("", theme::muted()),
     }
 }
 
@@ -309,7 +309,7 @@ fn offer_expiry(plan: &CustomPlan) -> String {
         (CustomPlanStatus::Offered | CustomPlanStatus::Expired, Some(expires_at)) => {
             time::calendar_day(expires_at)
         }
-        _ => "—".to_owned(),
+        _ => String::new(),
     }
 }
 
@@ -323,7 +323,7 @@ fn payment_link_lines(plans: &[CustomPlan]) -> Vec<String> {
         .filter_map(|plan| {
             plan.payment_url.as_deref().map(|url| {
                 format!(
-                    "Enlace de pago de «{}» para {}: {}",
+                    "El enlace de pago de \"{}\" para {} es {}",
                     sanitise::plain(&plan.name),
                     workspace_of(plan),
                     sanitise::plain(url),
@@ -342,7 +342,7 @@ fn offer_lines(plan: &CustomPlan) -> Vec<String> {
     let payment_link = plan
         .payment_url
         .as_deref()
-        .map(|url| format!("Enlace de pago: {}", sanitise::plain(url)));
+        .map(|url| format!("El enlace de pago es {}", sanitise::plain(url)));
     valid_until.into_iter().chain(payment_link).collect()
 }
 
@@ -375,9 +375,9 @@ fn print_saved(verb: &str, plan: &CustomPlan) {
     let workspace = workspace_of(plan);
     println!();
     println!(
-        "  {} Plan a medida {} {verb} para {}: {}/mes con {} de uso incluido.",
+        "  {} Plan a medida {} {verb} para {}, de {}/mes con {} de uso incluido.",
         theme::CHECK.style(theme::success()),
-        format!("«{}»", sanitise::plain(&plan.name)).style(theme::strong()),
+        format!("\"{}\"", sanitise::plain(&plan.name)).style(theme::strong()),
         workspace.style(theme::strong()),
         cents_words(plan.monthly_cents),
         cents_words(plan.included_cents),
@@ -532,7 +532,7 @@ mod tests {
     fn it_should_list_the_limits_of_a_custom_plan() {
         assert_eq!(
             custom_plan_limits(&custom_plans()[0]),
-            "por servicio: 4 GB de memoria, 4 vCPU y 3 réplicas · volúmenes hasta 100 GB"
+            "4 GB de memoria, 4 vCPU y 3 réplicas por servicio; volúmenes hasta 100 GB"
         );
     }
 
@@ -571,7 +571,7 @@ mod tests {
 
     #[test]
     fn it_should_leave_the_expiry_of_a_subscribed_plan_out() {
-        assert_eq!(offer_expiry(&custom_plans()[1]), "—");
+        assert_eq!(offer_expiry(&custom_plans()[1]), "");
     }
 
     #[test]
@@ -583,7 +583,7 @@ mod tests {
     fn it_should_print_the_payment_link_of_an_offered_plan() {
         assert_eq!(
             payment_link_lines(&custom_plans()[..1]),
-            vec!["Enlace de pago de «Clínica» para Clínica Norte: https://panel.example.test/pagar/tok_norte"]
+            vec!["El enlace de pago de \"Clínica\" para Clínica Norte es https://panel.example.test/pagar/tok_norte"]
         );
     }
 
@@ -598,7 +598,7 @@ mod tests {
             offer_lines(&custom_plans()[0]),
             vec![
                 "Válido hasta el 23 nov 2026.",
-                "Enlace de pago: https://panel.example.test/pagar/tok_norte"
+                "El enlace de pago es https://panel.example.test/pagar/tok_norte"
             ]
         );
     }

@@ -4,6 +4,7 @@ use owo_colors::OwoColorize;
 use crate::api::client::{ApiClient, DeployLinkRequest};
 use crate::api::models::{CatalogueEntry, CatalogueService, CatalogueVariable, DeployLinkPlan};
 use crate::output::Format;
+use crate::render::number;
 use crate::render::sanitise;
 use crate::render::theme;
 
@@ -53,14 +54,14 @@ pub fn memory_words(memory_mb: u32) -> String {
     if gigabytes.fract() == 0.0 {
         format!("{gigabytes:.0} GB")
     } else {
-        format!("{gigabytes:.1} GB").replace('.', ",")
+        format!("{} GB", number::decimal(gigabytes, 1))
     }
 }
 
 pub fn euros_words(micros: u64) -> String {
     let euros = micros as f64 / 1_000_000.0;
     if euros < 10.0 {
-        format!("{euros:.2} €").replace('.', ",")
+        format!("{} €", number::decimal(euros, 2))
     } else {
         format!("{euros:.0} €")
     }
@@ -101,7 +102,7 @@ fn print_entry(entry: &CatalogueEntry, base: &str) {
         .as_ref()
         .map(|estimate| {
             format!(
-                " · hasta {} al mes de memoria",
+                ", hasta {} al mes de memoria",
                 euros_words(estimate.memory_micros)
             )
         })
@@ -152,7 +153,7 @@ fn print_service(service: &CatalogueService) {
     };
     let port = service
         .container_port
-        .map(|port| format!(" · puerto {port}"))
+        .map(|port| format!(", puerto {port}"))
         .unwrap_or_default();
     println!(
         "    {} {}  {}",
@@ -162,7 +163,7 @@ fn print_service(service: &CatalogueService) {
     );
     println!(
         "        {}",
-        format!("{} · {reach}{port}", memory_words(service.memory_mb)).style(theme::muted())
+        format!("{}, {reach}{port}", memory_words(service.memory_mb)).style(theme::muted())
     );
     for volume in &service.volumes {
         println!(
@@ -182,7 +183,7 @@ fn print_service(service: &CatalogueService) {
         println!(
             "        {}",
             format!(
-                "ofrece a los servicios que conectes: {}",
+                "ofrece {} a los servicios que conectes",
                 sanitise::plain(&service.offers.join(", "))
             )
             .style(theme::muted())

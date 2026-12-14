@@ -252,7 +252,7 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "performance budget — the pipeline runs it with --release"]
+    #[ignore = "performance budget: the pipeline runs it with --release"]
     fn it_should_render_ten_thousand_rows_within_the_budget() {
         let mut table = Table::new(&["id", "nombre", "estado", "detalle"]);
         for row in 0..10_000 {

@@ -11,7 +11,7 @@ use super::shared::{
     status_word, text_from,
 };
 use crate::api::client::ApiClient;
-use crate::api::models::email::EmailBroadcast;
+use crate::api::models::email::{BroadcastProgress, EmailBroadcast};
 use crate::commands::analytics::grouped;
 use crate::commands::team::project_for;
 use crate::exit::Refused;
@@ -71,12 +71,20 @@ enum BroadcastsCommand {
         #[arg(value_name = "DIFUSIÓN")]
         broadcast: String,
 
-        /// Cuándo, hasta 30 días: 2026-11-03T09:00:00Z o "in 2 hours".
+        /// Cuándo, hasta 30 días, como 2026-11-03T09:00:00Z o "in 2 hours".
         #[arg(long, value_name = "CUÁNDO")]
         at: Option<String>,
     },
 
-    /// Deja de programar una difusión: vuelve a borrador.
+    /// Para una difusión que se está enviando o que espera al día siguiente; `send` la reanuda donde se paró.
+    #[command(visible_alias = "parar")]
+    Stop {
+        /// Su nombre o su id.
+        #[arg(value_name = "DIFUSIÓN")]
+        broadcast: String,
+    },
+
+    /// Deja de programar una difusión, que vuelve a borrador.
     Cancel {
         /// Su nombre o su id.
         #[arg(value_name = "DIFUSIÓN")]
@@ -112,7 +120,7 @@ struct BroadcastFields {
     #[arg(long, value_name = "NOMBRE")]
     name: Option<String>,
 
-    /// A quién va: el nombre o el id de una audiencia.
+    /// La audiencia a la que va, por su nombre o su id.
     #[arg(long, value_name = "AUDIENCIA")]
     audience: Option<String>,
 
@@ -189,6 +197,7 @@ fn broadcast_status_word(status: &str) -> &str {
         "scheduled" => "programada",
         "queued" => "en cola",
         "sending" => "enviando",
+        "paused" => "parada",
         "sent" => "enviada",
         "canceled" => "cancelada",
         "failed" => "detenida",
@@ -252,7 +261,7 @@ fn when_words(broadcast: &EmailBroadcast) -> String {
 
 fn status_line(broadcast: &EmailBroadcast) -> String {
     format!(
-        "{} {} · {}",
+        "{} {}, {}",
         sanitise::plain(&broadcast.name).style(theme::strong()),
         sanitise::plain(broadcast_status_word(&broadcast.status))
             .style(broadcast_style(&broadcast.status)),
@@ -263,6 +272,9 @@ fn status_line(broadcast: &EmailBroadcast) -> String {
 fn print_broadcast(broadcast: &EmailBroadcast) {
     println!();
     println!("  {}", status_line(broadcast));
+    if let Some(progress) = &broadcast.progress {
+        println!("  {}", progress_line(&broadcast.status, progress));
+    }
     println!("  {}", broadcast.id.style(theme::muted()));
     if let Some(reason) = &broadcast.failure_reason {
         println!("  {}", sanitise::plain(reason).style(theme::warning()));
@@ -322,12 +334,12 @@ pub async fn run(
                         broadcast_style(&broadcast.status),
                     ),
                     Cell::plain(broadcast.subject.clone()),
-                    Cell::plain(grouped(broadcast.recipients)),
+                    Cell::plain(recipients_words(&broadcast.status, broadcast.recipients)),
                     Cell::styled(when_words(broadcast), theme::muted()),
                 ]);
             }
             table.print_or(
-                "  Ninguna difusión todavía: fundaia email broadcasts create --audience … --from … --subject …",
+                "  Ninguna difusión todavía. Crea una con fundaia email broadcasts create --audience … --from … --subject …",
             );
             Ok(())
         }
@@ -352,13 +364,21 @@ pub async fn run(
                 return Ok(());
             }
             print_broadcast(&answer.body.broadcast);
+            if answer.body.broadcast.status == "failed" {
+                if let Some(line) = again_hint(
+                    &answer.body.broadcast.id,
+                    answer.body.broadcast.send_again.as_deref(),
+                ) {
+                    hint(&line);
+                }
+            }
             Ok(())
         }
         Some(BroadcastsCommand::Update { broadcast, fields }) => {
             let body = body_of(client, project_id, &fields).await?;
             if body.as_object().is_none_or(Map::is_empty) {
                 return Err(Refused::invalid(
-                    "nada que cambiar: usa --name, --audience, --from, --subject, --reply-to, --preview-text, --html o --text",
+                    "nada que cambiar. Usa --name, --audience, --from, --subject, --reply-to, --preview-text, --html o --text",
                 )
                 .into());
             }
@@ -386,6 +406,16 @@ pub async fn run(
             }
             Ok(())
         }
+        Some(BroadcastsCommand::Stop { broadcast }) => {
+            let found = broadcast_for(client, project_id, &broadcast).await?;
+            let answer = client.stop_email_broadcast(project_id, &found.id).await?;
+            if format.answered_in_json(&answer.raw) {
+                return Ok(());
+            }
+            done(&status_line(&answer.body.broadcast));
+            hint(STOPPED_HINT);
+            Ok(())
+        }
         Some(BroadcastsCommand::Cancel { broadcast }) => {
             let found = broadcast_for(client, project_id, &broadcast).await?;
             let answer = client.cancel_email_broadcast(project_id, &found.id).await?;
@@ -404,7 +434,7 @@ pub async fn run(
                 return Ok(());
             }
             done(&format!(
-                "prueba enviada a {} · {}",
+                "prueba enviada a {} ({})",
                 sanitise::plain(to.trim()).style(theme::strong()),
                 answer.body.email_id.style(theme::muted())
             ));
@@ -417,7 +447,7 @@ pub async fn run(
                 confirm.as_deref(),
                 &[&found.name, &found.id],
                 format!(
-                    "borrar `{}` se lleva su contenido: repite su nombre con --confirm {}",
+                    "borrar `{}` se lleva su contenido. Repite su nombre con --confirm {}",
                     found.name, found.name
                 ),
             )?;
@@ -430,6 +460,56 @@ pub async fn run(
             Ok(())
         }
     }
+}
+
+const STOPPED_HINT: &str = "No se ponen más en camino; los que ya estaban en camino salen igualmente. Para reanudarla donde se paró, si lo que le falta cabe en el 80 % de lo que te quede del periodo, contando lo que apartan tus otras difusiones en curso, usa fundaia email broadcasts send <difusión>";
+
+fn again_hint(id: &str, send_again: Option<&str>) -> Option<String> {
+    match send_again {
+        Some("not-possible") => None,
+        Some("from-the-start") => Some(format!(
+            "Para enviarla otra vez, desde el principio y a los contactos que tenga ahora la audiencia, usa fundaia email broadcasts send {id}"
+        )),
+        _ => Some(format!(
+            "Para enviarla otra vez desde donde se detuvo, usa fundaia email broadcasts send {id}"
+        )),
+    }
+}
+
+fn recipients_words(status: &str, recipients: u64) -> String {
+    if status == "sent" || recipients == 0 {
+        return grouped(recipients);
+    }
+    format!(
+        "{} {}",
+        grouped(recipients),
+        if recipients == 1 {
+            "puesto en camino"
+        } else {
+            "puestos en camino"
+        }
+    )
+}
+
+fn progress_line(status: &str, progress: &BroadcastProgress) -> String {
+    if status == "paused" {
+        return format!(
+            "Está parada con {} de {} enviados. Puedes reanudarla desde donde se quedó.",
+            grouped(progress.sent),
+            grouped(progress.total)
+        );
+    }
+    let resumes = match (&progress.continues_at_words, progress.continues_tomorrow) {
+        (Some(words), _) => format!(", y sigue {words}"),
+        (None, true) => ", y sigue mañana".to_owned(),
+        (None, false) => String::new(),
+    };
+    format!(
+        "Lleva enviados {} de {}{}.",
+        grouped(progress.sent),
+        grouped(progress.total),
+        resumes
+    )
 }
 
 #[cfg(test)]
@@ -488,6 +568,103 @@ mod tests {
         assert_eq!(
             broadcast_body(&fields, Some("aud_1"), Some("<p>Hola</p>"), None),
             serde_json::json!({ "name": "Octubre", "audienceId": "aud_1", "subject": "Novedades", "html": "<p>Hola</p>" })
+        );
+    }
+
+    #[test]
+    fn it_should_say_at_what_hour_of_madrid_a_broadcast_goes_on() {
+        assert_eq!(
+            progress_line(
+                "sending",
+                &BroadcastProgress {
+                    sent: 800,
+                    total: 6_000,
+                    continues_tomorrow: true,
+                    continues_at: Some("2026-12-11T00:00:00.000Z".to_owned()),
+                    continues_at_words: Some("a la 01:00 (hora de Madrid)".to_owned()),
+                }
+            ),
+            "Lleva enviados 800 de 6000, y sigue a la 01:00 (hora de Madrid)."
+        );
+    }
+
+    #[test]
+    fn it_should_say_a_broadcast_continues_tomorrow_when_an_older_server_names_no_hour() {
+        assert_eq!(
+            progress_line(
+                "sending",
+                &BroadcastProgress {
+                    sent: 800,
+                    total: 6_000,
+                    continues_tomorrow: true,
+                    ..BroadcastProgress::default()
+                }
+            ),
+            "Lleva enviados 800 de 6000, y sigue mañana."
+        );
+    }
+
+    #[test]
+    fn it_should_call_what_an_unfinished_broadcast_listed_put_on_its_way() {
+        assert_eq!(recipients_words("sending", 1_600), "1600 puestos en camino");
+    }
+
+    #[test]
+    fn it_should_list_a_sent_broadcast_by_its_recipients() {
+        assert_eq!(recipients_words("sent", 3_000), "3000");
+    }
+
+    #[test]
+    fn it_should_say_a_stopped_broadcast_resumes_only_within_four_fifths_of_the_period() {
+        assert!(STOPPED_HINT
+            .contains("si lo que le falta cabe en el 80 % de lo que te quede del periodo"));
+    }
+
+    #[test]
+    fn it_should_say_resuming_a_stopped_broadcast_counts_what_the_other_broadcasts_hold() {
+        assert!(STOPPED_HINT.contains("contando lo que apartan tus otras difusiones en curso"));
+    }
+
+    #[test]
+    fn it_should_say_how_to_send_again_a_broadcast_that_stopped() {
+        assert_eq!(
+            again_hint("emb_1", Some("from-where-it-stopped")).as_deref(),
+            Some(
+                "Para enviarla otra vez desde donde se detuvo, usa fundaia email broadcasts send emb_1"
+            )
+        );
+    }
+
+    #[test]
+    fn it_should_say_a_broadcast_that_stopped_before_sending_anything_goes_out_from_the_start() {
+        assert_eq!(
+            again_hint("emb_1", Some("from-the-start")).as_deref(),
+            Some("Para enviarla otra vez, desde el principio y a los contactos que tenga ahora la audiencia, usa fundaia email broadcasts send emb_1")
+        );
+    }
+
+    #[test]
+    fn it_should_not_hint_sending_again_a_broadcast_that_cannot_be_sent_again() {
+        assert_eq!(again_hint("emb_1", Some("not-possible")), None);
+    }
+
+    #[test]
+    fn it_should_hint_sending_again_from_where_it_stopped_when_an_older_server_does_not_say() {
+        assert!(again_hint("emb_1", None).is_some());
+    }
+
+    #[test]
+    fn it_should_say_a_stopped_broadcast_can_be_resumed() {
+        assert_eq!(
+            progress_line(
+                "paused",
+                &BroadcastProgress {
+                    sent: 800,
+                    total: 6_000,
+                    ..BroadcastProgress::default()
+                }
+            ),
+            "Está parada con 800 de 6000 enviados. Puedes reanudarla desde donde se quedó."
         );
     }
 }

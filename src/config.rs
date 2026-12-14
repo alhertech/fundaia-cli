@@ -51,7 +51,7 @@ impl Config {
 
     pub fn profile(&self, name: Option<&str>) -> Result<(&str, &Profile)> {
         let chosen = name.or(self.current.as_deref()).ok_or_else(|| {
-            Refused::not_signed_in("no profile configured — run `fundaia login` first")
+            Refused::not_signed_in("no profile configured, so run `fundaia login` first")
         })?;
 
         let (key, profile) = self.profiles.get_key_value(chosen).ok_or_else(|| {
@@ -71,7 +71,7 @@ impl Config {
     pub fn select(&mut self, name: &str) -> Result<()> {
         if !self.profiles.contains_key(name) {
             return Err(Refused::invalid(format!(
-                "there is no profile called `{name}` — `fundaia profiles` lists them"
+                "there is no profile called `{name}`; `fundaia profiles` lists them"
             ))
             .into());
         }

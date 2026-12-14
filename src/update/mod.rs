@@ -107,16 +107,16 @@ fn spinner(target: ProgressDrawTarget, message: &str) -> Box<dyn Meter> {
     Box::new(Drawn { bar })
 }
 
-const MEASURED: &str = "  {msg} {bar:28} {bytes}/{total_bytes} · {binary_bytes_per_sec}{eta}";
-const UNMEASURED: &str = "  {spinner} {msg} {bytes} · {binary_bytes_per_sec}";
-const SPINNER: &str = "  {spinner} {msg} · {elapsed}";
+const MEASURED: &str = "  {msg} {bar:28} {bytes}/{total_bytes}, {binary_bytes_per_sec}{eta}";
+const UNMEASURED: &str = "  {spinner} {msg} {bytes}, {binary_bytes_per_sec}";
+const SPINNER: &str = "  {spinner} {msg}, {elapsed}";
 
 fn eta_words(seconds: u64) -> String {
     match seconds {
         0 => String::new(),
-        1 => " · falta 1s".to_owned(),
-        few if few < 60 => format!(" · faltan {few}s"),
-        many => format!(" · faltan {}m {}s", many / 60, many % 60),
+        1 => ", falta 1s".to_owned(),
+        few if few < 60 => format!(", faltan {few}s"),
+        many => format!(", faltan {}m {}s", many / 60, many % 60),
     }
 }
 
@@ -242,7 +242,7 @@ pub async fn upgrade(current: &'static str, check_only: bool) -> Result<()> {
     };
 
     println!(
-        "  Hay una versión nueva: {current} {} {}",
+        "  Hay una versión nueva ({current} {} {})",
         theme::ARROW,
         newer.style(theme::strong()),
     );
@@ -290,7 +290,7 @@ async fn replace_this_binary(version: &str, quiet: bool) {
         Err(error) => {
             eprintln!(
                 "  {}",
-                format!("no se ha podido actualizar: {error}").style(theme::muted())
+                format!("no se ha podido actualizar ({error})").style(theme::muted())
             );
             eprintln!("  {}", manual_route().style(theme::muted()));
         }
@@ -307,7 +307,7 @@ fn manual_route() -> &'static str {
 
 fn announce(current: &str, latest: &str) {
     eprintln!(
-        "  {} Hay una versión nueva de fundaia: {current} {} {latest}",
+        "  {} Hay una versión nueva de fundaia ({current} {} {latest})",
         "!".style(theme::warning()),
         theme::ARROW,
     );
@@ -409,17 +409,17 @@ mod tests {
 
     #[test]
     fn it_should_count_one_second_in_the_singular() {
-        assert_eq!(eta_words(1), " · falta 1s");
+        assert_eq!(eta_words(1), ", falta 1s");
     }
 
     #[test]
     fn it_should_count_the_seconds_of_a_slow_connection() {
-        assert_eq!(eta_words(42), " · faltan 42s");
+        assert_eq!(eta_words(42), ", faltan 42s");
     }
 
     #[test]
     fn it_should_reach_for_minutes_once_there_are_enough_seconds() {
-        assert_eq!(eta_words(154), " · faltan 2m 34s");
+        assert_eq!(eta_words(154), ", faltan 2m 34s");
     }
 
     #[test]

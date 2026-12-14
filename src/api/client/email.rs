@@ -446,6 +446,18 @@ impl ApiClient {
         .await
     }
 
+    pub async fn stop_email_broadcast(
+        &self,
+        project_id: &str,
+        broadcast_id: &str,
+    ) -> Result<Answer<EmailBroadcastAnswer>> {
+        self.post_answer(
+            &format!("{}/stop", one_of(project_id, "broadcasts", broadcast_id)),
+            &serde_json::json!({}),
+        )
+        .await
+    }
+
     pub async fn test_email_broadcast(
         &self,
         project_id: &str,

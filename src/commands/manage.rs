@@ -189,7 +189,7 @@ pub async fn delete(
 
     if confirmation != Some(service.name.as_str()) {
         return Err(Refused::invalid(format!(
-            "escribe `--confirm {}` para eliminarlo: se van sus despliegues, dominios y variables",
+            "escribe `--confirm {}` para eliminarlo, y con él se van sus despliegues, dominios y variables",
             service.name
         ))
         .into());
@@ -220,7 +220,7 @@ pub async fn rename_project(
     description: Option<&str>,
 ) -> Result<()> {
     if name.is_none() && description.is_none() {
-        bail!("no has pedido ningún cambio: pasa un nombre o `--description`");
+        bail!("no has pedido ningún cambio. Pasa un nombre o `--description`");
     }
 
     let project = client.find_project(project_reference).await?;
@@ -257,7 +257,7 @@ pub async fn rename_service(
         name.style(theme::strong()),
     );
     println!(
-        "  {} variables y direcciones internas reescritas · el dominio cambia en el siguiente despliegue",
+        "  {} variables y direcciones internas reescritas; el dominio cambia en el siguiente despliegue",
         theme::ARROW.style(theme::muted()),
     );
 
@@ -274,7 +274,7 @@ pub async fn delete_project(
 
     if confirmation != Some(project.name.as_str()) && confirmation != Some(project.slug.as_str()) {
         return Err(Refused::invalid(format!(
-            "eliminar `{}` borra sus servicios, sus volúmenes con lo que tengan dentro y sus copias: repite el nombre con --confirm {}",
+            "eliminar `{}` borra sus servicios, sus volúmenes con lo que tengan dentro y sus copias. Repite el nombre con --confirm {}",
             project.name,
             project.slug,
         ))
@@ -349,7 +349,7 @@ pub async fn favorite_project(
         theme::CHECK.style(theme::success()),
         project.name.style(theme::strong()),
         if answer.body.favorite {
-            "está en favoritos: sale el primero en tus listas"
+            "está en favoritos, así que sale el primero en tus listas"
         } else {
             "ya no está en favoritos"
         }
@@ -381,7 +381,7 @@ pub async fn disconnect(
     println!(
         "  {}",
         format!(
-            "{} variables retiradas: {}",
+            "{} variables retiradas ({})",
             removed.len(),
             removed.join(", ")
         )
@@ -445,7 +445,7 @@ pub async fn project_picture(
                 None => println!(
                     "  {} {}",
                     project.name.style(theme::strong()),
-                    "no tiene foto: se dibuja su inicial".style(theme::muted()),
+                    "no tiene foto, así que se dibuja su inicial".style(theme::muted()),
                 ),
             }
         }
@@ -488,7 +488,7 @@ pub async fn project_picture(
                 ),
                 _ => println!(
                     "  {}",
-                    "Esta instancia no tiene la GitHub App: sube la foto con `--file`."
+                    "Esta instancia no tiene la GitHub App. Sube la foto con `--file`."
                         .style(theme::muted()),
                 ),
             }

@@ -76,7 +76,7 @@ fn render_stage(stage: &Stage) -> String {
     if stage.log_line_count > 0 && stage.state != "running" {
         line.push_str(&format!(
             " {}",
-            format!("· {} líneas", stage.log_line_count).style(theme::muted())
+            format!("({} líneas)", stage.log_line_count).style(theme::muted())
         ));
     }
     if let Some(message) = &stage.failure_message {
@@ -154,7 +154,7 @@ mod tests {
         let mut stage = stage_with("done", 0);
         stage.started_at = Some("2026-07-30T10:00:00.000Z".into());
         stage.finished_at = Some("2026-07-30T10:00:30.000Z".into());
-        assert_eq!(duration_of(&stage), Some("30.0s".to_owned()));
+        assert_eq!(duration_of(&stage), Some("30,0s".to_owned()));
     }
 
     #[test]

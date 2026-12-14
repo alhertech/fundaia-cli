@@ -62,7 +62,7 @@ fn print_autoscale(autoscale: &Autoscale) {
     if autoscale.waiting_for_approval {
         println!(
             "  {}",
-            "Entorno protegido: vuelve a guardarlo con --confirm para que actúe."
+            "El entorno está protegido, así que vuelve a guardarlo con --confirm para que actúe."
                 .style(theme::warning())
         );
     }
@@ -84,7 +84,7 @@ fn print_autoscale(autoscale: &Autoscale) {
 fn desired_line(desired: u32, current: Option<u32>) -> String {
     match current {
         Some(current) if current == desired => format!("Quiere {desired} y tiene {current}"),
-        Some(current) => format!("Quiere {desired}, ahora {current}: va de camino"),
+        Some(current) => format!("Quiere {desired}, ahora {current}, va de camino"),
         None => format!("Quiere {desired}; aún no hay nada desplegado"),
     }
 }
@@ -108,7 +108,7 @@ pub fn autoscale_body(
     if trimmed.eq_ignore_ascii_case("off") {
         if target_cpu.is_some() || target_rpm.is_some() || cooldown.is_some() {
             return Err(
-                "--autoscale off no lleva objetivos: quita --target-cpu, --target-rpm y --cooldown"
+                "--autoscale off no lleva objetivos, así que quita --target-cpu, --target-rpm y --cooldown"
                     .to_string(),
             );
         }
@@ -117,7 +117,7 @@ pub fn autoscale_body(
 
     let (min, max) = replica_range(trimmed)?;
     if target_cpu.is_none() && target_rpm.is_none() {
-        return Err("di qué vigilar: --target-cpu 70, --target-rpm 600 o los dos".to_string());
+        return Err("di qué vigilar, con --target-cpu 70, --target-rpm 600 o los dos".to_string());
     }
 
     let mut body = json!({ "min": min, "max": max });
@@ -134,7 +134,11 @@ pub fn autoscale_body(
 }
 
 fn replica_range(text: &str) -> Result<(u32, u32), String> {
-    let refusal = || format!("`{text}` no es un rango de réplicas: 1-5, 2-4, o 3 para fijarlo");
+    let refusal = || {
+        format!(
+            "`{text}` no es un rango de réplicas. Escribe, por ejemplo, 1-5, 2-4, o 3 para fijarlo"
+        )
+    };
     let (low, high) = match text.split_once('-') {
         Some((low, high)) => (low.trim(), high.trim()),
         None => (text, text),
@@ -271,7 +275,7 @@ mod tests {
     fn refuses_a_policy_without_a_target() {
         assert_eq!(
             autoscale_body("1-5", None, None, None),
-            Err("di qué vigilar: --target-cpu 70, --target-rpm 600 o los dos".to_string())
+            Err("di qué vigilar, con --target-cpu 70, --target-rpm 600 o los dos".to_string())
         );
     }
 
@@ -292,6 +296,6 @@ mod tests {
 
     #[test]
     fn says_the_count_is_on_its_way() {
-        assert_eq!(desired_line(4, Some(2)), "Quiere 4, ahora 2: va de camino");
+        assert_eq!(desired_line(4, Some(2)), "Quiere 4, ahora 2, va de camino");
     }
 }

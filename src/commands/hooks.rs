@@ -62,7 +62,7 @@ pub async fn add(
     );
     println!(
         "  {}",
-        "La URL es el secreto y no se volverá a mostrar: guárdala donde guardes tus secretos de CI."
+        "La URL es el secreto y no se volverá a mostrar, así que guárdala donde guardes tus secretos de CI."
             .style(theme::muted()),
     );
     println!();
@@ -70,7 +70,7 @@ pub async fn add(
     println!();
     println!(
         "  {} {}",
-        "Pruébala con:".style(theme::muted()),
+        "Pruébala con".style(theme::muted()),
         curl(&created.url)
     );
     println!();
@@ -92,7 +92,7 @@ pub async fn remove(
     }
 
     println!(
-        "  {} {} revocado: su URL ya no despliega {}",
+        "  {} {} revocado, así que su URL ya no despliega {}",
         theme::CHECK.style(theme::success()),
         sanitise::plain(hook).style(theme::strong()),
         service.name.style(theme::strong()),

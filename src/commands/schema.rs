@@ -89,7 +89,7 @@ const EFFECTS: &[(&str, &str)] = &[
     ),
     (
         "starts",
-        "Sets something running. Calling it twice is two of them — deploying twice is two deployments.",
+        "Sets something running. Calling it twice is two of them: deploying twice is two deployments.",
     ),
     (
         "destroys",
@@ -471,6 +471,7 @@ const EFFECT_OF: &[(&str, &str)] = &[
     ("email broadcasts create", "writes"),
     ("email broadcasts update", "writes"),
     ("email broadcasts cancel", "writes"),
+    ("email broadcasts stop", "writes"),
     ("email broadcasts send", "starts"),
     ("email broadcasts test", "starts"),
     ("email broadcasts remove", "destroys"),
@@ -697,7 +698,7 @@ pub fn reference(root: &Command) -> String {
                 .collect();
             let usage = [entry.path.clone(), arguments.join(" ")].join(" ");
             format!(
-                "- `fundaia {}` — {} *({})*",
+                "- `fundaia {}`: {} *({})*",
                 usage.trim_end(),
                 entry.about,
                 entry.effect
@@ -744,7 +745,7 @@ fn draw(schema: &Schema) {
             Cell::plain(exit.code.to_string()),
             Cell::styled(exit.name, theme::strong()),
             Cell::plain(if exit.retryable { "sí" } else { "no" }),
-            Cell::plain(exit.hint.unwrap_or("—")),
+            Cell::plain(exit.hint.unwrap_or("")),
         ]);
     }
     exits.print();

@@ -3,6 +3,7 @@ use owo_colors::OwoColorize;
 
 use crate::api::client::ApiClient;
 use crate::output::Format;
+use crate::render::number;
 use crate::render::sanitise;
 use crate::render::theme;
 
@@ -45,13 +46,13 @@ pub async fn exec(
     if run.exit_code == 0 && !run.timed_out {
         eprintln!(
             "  {}",
-            format!("{ended} · {seconds:.1} s").style(theme::muted())
+            format!("{ended} ({} s)", number::decimal(seconds, 1)).style(theme::muted())
         );
     } else {
         eprintln!(
             "  {} {}",
             theme::CROSS.style(theme::danger()),
-            format!("{ended} · {seconds:.1} s").style(theme::danger())
+            format!("{ended} ({} s)", number::decimal(seconds, 1)).style(theme::danger())
         );
     }
     if run.truncated {
@@ -80,12 +81,12 @@ pub async fn pull(
     let image = sanitise::plain(&check.image);
     match check.outcome.as_str() {
         "updating" => println!(
-            "  {} Hay una imagen nueva de {}: desplegándola. `fundaia watch` la sigue.",
+            "  {} Hay una imagen nueva de {} y se está desplegando. `fundaia watch` la sigue.",
             theme::CHECK.style(theme::success()),
             image.style(theme::strong())
         ),
         "held" => println!(
-            "  {} Hay una imagen nueva de {}, pero el entorno está congelado: se desplegará al terminar.",
+            "  {} Hay una imagen nueva de {}, pero el entorno está congelado, así que se desplegará al terminar.",
             theme::PENDING.style(theme::warning()),
             image.style(theme::strong())
         ),

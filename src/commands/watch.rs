@@ -31,13 +31,13 @@ pub async fn run(
 
     if !format.is_json() {
         let scope = match (&project, &service) {
-            (Some(project), Some(service)) => format!("{} · {}", project.name, service.name),
+            (Some(project), Some(service)) => format!("{}/{}", project.name, service.name),
             (Some(project), None) => project.name.clone(),
             _ => "todo".to_string(),
         };
 
         println!(
-            "  {} escuchando {} · Ctrl-C para salir",
+            "  {} escuchando {} (Ctrl-C para salir)",
             theme::ARROW.style(theme::accent()),
             scope.style(theme::strong()),
         );
@@ -70,7 +70,7 @@ pub async fn run(
                 consecutive_failures += 1;
                 if consecutive_failures == NOISY_AFTER {
                     eprintln!(
-                        "  {} sin conexión: {failure}. Reintentando…",
+                        "  {} sin conexión ({failure}). Reintentando…",
                         theme::CROSS.style(theme::warning())
                     );
                 }
@@ -130,7 +130,7 @@ fn describe_monitor(event: &InfraEvent) -> Option<String> {
     let name = sanitise::plain(event.name.as_deref().unwrap_or("un monitor"));
     match event.transition.as_deref() {
         Some("down") => Some(format!(
-            "  {} {} no responde · {}",
+            "  {} {} no responde ({})",
             theme::CROSS.style(theme::danger()),
             name.style(theme::strong()),
             sanitise::plain(
@@ -168,7 +168,7 @@ fn describe_deployment(event: &InfraEvent) -> String {
     let subject = name.style(theme::strong()).to_string();
 
     match reason_for(event) {
-        Some(because) => format!("  {symbol} {subject} {word} · {because}"),
+        Some(because) => format!("  {symbol} {subject} {word}: {because}"),
         None => format!("  {symbol} {subject} {word}"),
     }
 }
@@ -194,7 +194,7 @@ fn reason_for(event: &InfraEvent) -> Option<String> {
 
     match event.trigger.as_deref() {
         Some("git-push") => Some(match (&event.commit_subject, &event.commit_sha) {
-            (Some(subject), _) => format!("nuevo commit: {}", sanitise::plain(subject)),
+            (Some(subject), _) => format!("nuevo commit \"{}\"", sanitise::plain(subject)),
             (None, Some(sha)) => format!("nuevo commit {}", short_sha(sha)),
             _ => "la rama se movió".to_string(),
         }),
@@ -286,7 +286,7 @@ mod tests {
 
         assert_eq!(
             reason_for(&one).unwrap(),
-            "nuevo commit: fix the health check"
+            "nuevo commit \"fix the health check\""
         );
     }
 

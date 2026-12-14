@@ -29,7 +29,7 @@ pub async fn fix_deployment(
     }
 
     println!(
-        "  {} arreglando #{} de {} · {} · sigue con `fundaia autofix {} {}`",
+        "  {} arreglando #{} de {} ({}); sigue con `fundaia autofix {} {}`",
         theme::CHECK.style(theme::success()),
         target.number,
         sanitise::plain(&service.name).style(theme::strong()),
@@ -56,7 +56,7 @@ pub async fn scan(
             return Ok(());
         }
         println!(
-            "  {} escaneando {} · {} · sigue con `fundaia security show {}`",
+            "  {} escaneando {} ({}); sigue con `fundaia security show {}`",
             theme::CHECK.style(theme::success()),
             sanitise::plain(&service.name).style(theme::strong()),
             started.body.scan.id,
@@ -74,7 +74,7 @@ pub async fn scan(
             break answer;
         }
         progress.draw(&format!(
-            "  {} escaneando {} · {} · {}",
+            "  {} escaneando {} ({}, {})",
             theme::PENDING.style(theme::accent()),
             sanitise::plain(&service.name),
             step_word(&answer.body.scan.step),
@@ -125,13 +125,13 @@ pub async fn list(
             Cell::styled(status_word(&scan.status), status_style(&scan.status)),
             Cell::plain(scan.findings.len().to_string()),
             Cell::plain(if scan.fix { "sí" } else { "no" }),
-            Cell::plain(scan.pull_request_url.as_deref().unwrap_or("—")),
+            Cell::plain(scan.pull_request_url.as_deref().unwrap_or("")),
             Cell::plain(when(&scan.started_at)),
             Cell::styled(&scan.id, theme::muted()),
         ]);
     }
     table.print_or(
-        "Ningún escaneo todavía: `fundaia security scan <proyecto> <servicio>`."
+        "Ningún escaneo todavía. Lanza uno con `fundaia security scan <proyecto> <servicio>`."
             .style(theme::muted()),
     );
     Ok(())
@@ -145,7 +145,7 @@ pub async fn issue(client: &ApiClient, kind: &str, id: &str, format: Format) -> 
 
     let issue = &answer.body.issue;
     println!(
-        "  {} {}#{} · {}",
+        "  {} {}#{}: {}",
         theme::CHECK.style(theme::success()),
         sanitise::plain(&issue.repository),
         issue.number,
@@ -157,12 +157,12 @@ pub async fn issue(client: &ApiClient, kind: &str, id: &str, format: Format) -> 
 fn print_scan(scan: &SecurityScan) {
     println!();
     println!(
-        "  {} {} · {}{}",
+        "  {} {} ({}){}",
         "●".style(status_style(&scan.status)),
         status_word(&scan.status).style(status_style(&scan.status)),
         scan.id.as_str().style(theme::muted()),
         if scan.status == "running" {
-            format!(" · {}", step_word(&scan.step))
+            format!(", {}", step_word(&scan.step))
         } else {
             String::new()
         },
@@ -192,8 +192,8 @@ fn print_scan(scan: &SecurityScan) {
                 ),
                 Cell::plain(&finding.package),
                 Cell::plain(&finding.installed),
-                Cell::plain(finding.fixed_in.as_deref().unwrap_or("—")),
-                Cell::plain(finding.advisory.as_deref().unwrap_or("—")),
+                Cell::plain(finding.fixed_in.as_deref().unwrap_or("")),
+                Cell::plain(finding.advisory.as_deref().unwrap_or("")),
                 Cell::plain(truncate(&finding.title, 60)),
             ]);
         }
@@ -207,7 +207,7 @@ fn print_scan(scan: &SecurityScan) {
     println!(
         "  {}",
         format!(
-            "{} · {} · {}",
+            "{}, {}, {}",
             sanitise::plain(&scan.model),
             format_money(scan.cost_micros.max(0) as u64),
             when(&scan.started_at)

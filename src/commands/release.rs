@@ -26,7 +26,7 @@ pub async fn status(client: &ApiClient, project_reference: &str, format: Format)
         println!(
             "  {}",
             format!(
-                "Próxima congelación {}: «{}»",
+                "Próxima congelación {} ({})",
                 time::until(&upcoming.starts_at),
                 sanitise::plain(&upcoming.reason)
             )
@@ -37,7 +37,7 @@ pub async fn status(client: &ApiClient, project_reference: &str, format: Format)
         println!(
             "  {}",
             format!(
-                "{} está protegido: desplegar, reiniciar o cambiar variables pide --confirm {}",
+                "{} está protegido, así que desplegar, reiniciar o cambiar variables pide --confirm {}",
                 sanitise::plain(&status.environment.name),
                 status.environment.slug
             )
@@ -75,7 +75,7 @@ fn headline(status: &FreezeStatus) -> String {
             name.style(theme::strong())
         ),
         Some(frozen) => format!(
-            "{} {} está congelado {}: «{}»",
+            "{} {} está congelado {} ({})",
             theme::PENDING.style(theme::warning()),
             name.style(theme::strong()),
             frozen.until.as_deref().map_or_else(
@@ -197,7 +197,7 @@ pub async fn lift(
         return Ok(());
     }
     println!(
-        "  {} Congelación {} levantada: lo retenido sale ahora",
+        "  {} Congelación {} levantada, lo retenido sale ahora",
         theme::CHECK.style(theme::success()),
         answer.body.freeze.id.style(theme::strong())
     );
@@ -224,7 +224,7 @@ pub async fn protect(
     let name = sanitise::plain(&changed.environment.name);
     let sentence = match (changed.protected, changed.changed) {
         (true, true) => format!(
-            "{} protegido: desplegar, reiniciar o cambiar variables pide --confirm {}",
+            "{} protegido, así que desplegar, reiniciar o cambiar variables pide --confirm {}",
             name, changed.environment.slug
         ),
         (true, false) => format!("{name} ya estaba protegido"),
@@ -261,7 +261,7 @@ pub async fn actions(
 
 fn action_row(action: &ScheduledAction) -> Vec<Cell> {
     let last = action.last_run.as_ref().map_or_else(
-        || "—".to_owned(),
+        || "nunca".to_owned(),
         |run| {
             let word = match run.status.as_str() {
                 "started" => "lanzada",
@@ -288,7 +288,7 @@ fn action_row(action: &ScheduledAction) -> Vec<Cell> {
             action
                 .next_run_at
                 .as_deref()
-                .map_or_else(|| "—".to_owned(), time::until),
+                .map_or_else(String::new, time::until),
         ),
         Cell::styled(last, theme::muted()),
     ]
@@ -476,7 +476,7 @@ pub async fn remove_auto_promotion(
         return Ok(());
     }
     println!(
-        "  {} Regla {} quitada: ya no se promueve sola",
+        "  {} Regla {} quitada. Ya no se promueve sola",
         theme::CHECK.style(theme::success()),
         rule_id.style(theme::strong())
     );

@@ -35,7 +35,7 @@ pub fn euro_words(micros: i64) -> String {
 
 fn shifted_day_words(iso: &str, shift_millis: i64) -> String {
     time::epoch_millis(iso).map_or_else(
-        || "—".to_owned(),
+        || "sin fecha".to_owned(),
         |millis| {
             let (_, month, day) =
                 time::civil_from_days((millis + shift_millis).div_euclid(86_400_000));
@@ -59,7 +59,7 @@ fn window_words(window: &CostWindow) -> String {
         "mes natural"
     };
     format!(
-        "{kind}: del {} al {}",
+        "{kind}, del {} al {}",
         first_day_words(&window.from),
         day_words(&window.to)
     )
@@ -110,7 +110,7 @@ fn service_table(services: &[ServiceCostLine], with_project: bool) {
         let mut name = sanitise::plain(line.service_name.as_deref().unwrap_or("servicio borrado"));
         if let Some(environment) = line.environment_name.as_deref() {
             if environment != "production" && !environment.is_empty() {
-                name = format!("{name} · {}", sanitise::plain(environment));
+                name = format!("{name} ({})", sanitise::plain(environment));
             }
         }
         let mut row = vec![Cell::styled(
@@ -123,7 +123,7 @@ fn service_table(services: &[ServiceCostLine], with_project: bool) {
         )];
         if with_project {
             row.push(Cell::plain(sanitise::plain(
-                line.project_name.as_deref().unwrap_or("—"),
+                line.project_name.as_deref().unwrap_or(""),
             )));
         }
         row.push(Cell::plain(euro_words(line.forecast.spent_micros)));
@@ -142,7 +142,7 @@ fn service_table(services: &[ServiceCostLine], with_project: bool) {
 
 fn budget_line(status: &BudgetStatus) -> String {
     format!(
-        "{} de {} ({} %) · al ritmo actual, {} % a fin de mes · al 100 %: {}",
+        "{} de {} ({} %); al ritmo actual, {} % a fin de mes; al 100 %, {}",
         euro_words(status.spent_micros),
         euro_words(status.budget_micros),
         status.percent,
@@ -171,7 +171,7 @@ pub fn action_words(action: &str) -> &str {
 fn unbilled_notice() {
     println!(
         "  {}",
-        "Este espacio no tiene plan: su consumo no se factura, así que no hay gasto que prever."
+        "Este espacio no tiene plan, así que su consumo no se factura y no hay gasto que prever."
             .style(theme::muted())
     );
 }
@@ -252,7 +252,7 @@ pub fn budget_change(
         (Some(amount), _) => amount.trim().to_owned(),
         (None, Some(current)) if action.is_some() => euros_of_micros(current),
         (None, None) if action.is_some() => {
-            bail!("Este proyecto no tiene presupuesto: pon primero una cantidad, como `25`.")
+            bail!("Este proyecto no tiene presupuesto. Pon primero una cantidad, como `25`.")
         }
         (None, _) => return Ok(None),
     };
@@ -309,7 +309,7 @@ pub async fn budget(client: &ApiClient, request: BudgetRequest<'_>, format: Form
             println!("  {}", budget_line(status).style(budget_style(status)));
         }
         (Some(budget), None) => println!(
-            "  {} al mes · al 100 %: {}",
+            "  {} al mes; al 100 %, {}",
             euro_words(budget.budget_micros),
             action_words(&budget.action)
         ),
@@ -326,7 +326,7 @@ pub async fn budget(client: &ApiClient, request: BudgetRequest<'_>, format: Form
         println!(
             "  {}",
             format!(
-                "Dormidos por el presupuesto hasta que alguien los despierte: {}",
+                "Dormidos por el presupuesto hasta que alguien los despierte, que son {}.",
                 names.join(", ")
             )
             .style(theme::warning())
@@ -381,11 +381,11 @@ pub fn chosen_action(saving: &Saving, requested: Option<&str>) -> Result<String>
                 .map(|action| action.kind.as_str())
                 .collect();
             bail!(
-                "Esa recomendación no se resuelve con {kind}. Acciones posibles: {}",
+                "Esa recomendación no se resuelve con {kind}. {}",
                 if known.is_empty() {
-                    "ninguna".to_owned()
+                    "No tiene ninguna acción posible.".to_owned()
                 } else {
-                    known.join(", ")
+                    format!("Las acciones posibles son {}.", known.join(", "))
                 }
             )
         };
@@ -397,7 +397,7 @@ pub fn chosen_action(saving: &Saving, requested: Option<&str>) -> Result<String>
         .map(|action| action.kind.clone())
         .ok_or_else(|| {
             anyhow::anyhow!(
-                "Esta recomendación solo se resuelve borrando: --action delete-environment --confirm <slug>"
+                "Esta recomendación solo se resuelve borrando, con --action delete-environment --confirm <slug>"
             )
         })
 }
@@ -406,7 +406,7 @@ fn print_savings(savings: &[Saving], total: i64, with_project: bool) {
     if savings.is_empty() {
         println!(
             "  {}",
-            "Nada que recortar: todo lo que corre se usa.".style(theme::muted())
+            "Nada que recortar, porque todo lo que corre se usa.".style(theme::muted())
         );
         return;
     }
@@ -426,7 +426,7 @@ fn print_savings(savings: &[Saving], total: i64, with_project: bool) {
         };
         let place = if with_project {
             format!(
-                "{} · ",
+                "{}: ",
                 sanitise::plain(saving.project_name.as_deref().unwrap_or(""))
             )
         } else {
@@ -453,7 +453,7 @@ fn print_savings(savings: &[Saving], total: i64, with_project: bool) {
             if actions.is_empty() {
                 "sin acción automática".to_owned()
             } else {
-                actions.join(" · ")
+                actions.join(", ")
             }
             .style(theme::muted())
         );
@@ -502,7 +502,7 @@ pub async fn savings(
 
     let Some(id) = request.id else {
         bail!(
-            "Falta la recomendación: fundaia savings {} {verb} <id>",
+            "Falta la recomendación. Pon su id en fundaia savings {} {verb} <id>",
             project.slug
         );
     };
@@ -523,7 +523,7 @@ pub async fn savings(
     let page = client.project_savings(&project.id).await?;
     let Some(saving) = page.body.savings.iter().find(|saving| saving.id == id) else {
         bail!(
-            "No hay ninguna recomendación {id} en {}: fundaia savings {}",
+            "No hay ninguna recomendación {id} en {}. Míralas con fundaia savings {}",
             project.slug,
             project.slug
         );

@@ -103,7 +103,7 @@ fn short_trace(id: &str) -> String {
 }
 
 fn pad_stream(stream: &str) -> String {
-    let shown = if stream.is_empty() { "—" } else { stream };
+    let shown = if stream.is_empty() { "" } else { stream };
     format!("{shown:<7}")
 }
 
@@ -120,7 +120,7 @@ fn level_mark(level: &str) -> (&'static str, Style) {
     match level {
         "error" => ("✖", theme::danger()),
         "warn" => ("!", theme::warning()),
-        "debug" => ("·", theme::muted()),
+        "debug" => ("•", theme::muted()),
         _ => ("│", theme::muted()),
     }
 }

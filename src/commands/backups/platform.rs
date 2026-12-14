@@ -21,7 +21,7 @@ pub async fn platform(client: &ApiClient, format: Format) -> Result<()> {
     let Some(remote) = &backups.remote else {
         println!(
             "  {}",
-            "No hay remoto configurado: las copias de la plataforma no salen de esta máquina."
+            "No hay remoto configurado, así que las copias de la plataforma no salen de esta máquina."
                 .style(theme::warning())
         );
         println!();

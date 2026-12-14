@@ -33,7 +33,7 @@ enum ReceivedCommand {
         limit: Option<u32>,
     },
 
-    /// Un correo recibido: remitente, destinatarios, adjuntos y su texto.
+    /// Un correo recibido, con su remitente, destinatarios, adjuntos y texto.
     Show {
         /// Su id.
         #[arg(value_name = "CORREO")]
@@ -62,7 +62,7 @@ enum ReceivedCommand {
         #[arg(value_name = "CORREO")]
         received: String,
 
-        /// El adjunto: su nombre o su posición (0, 1…).
+        /// El adjunto, por su nombre o su posición (0, 1…).
         #[arg(value_name = "ADJUNTO")]
         attachment: String,
 
@@ -104,12 +104,12 @@ fn print_received(email: &ReceivedEmail) {
     }
     println!();
     if email.purged {
-        hint("El contenido ya no se guarda: pasó el tiempo que conserva tu plan.");
+        hint("El contenido ya no se guarda porque pasó el tiempo que lo conserva tu plan.");
     } else if let Some(text) = email.text.as_deref().filter(|text| !text.trim().is_empty()) {
         print_body(text);
     } else if email.html.is_some() {
         hint(&format!(
-            "Solo tiene HTML: fundaia email received show {} --html",
+            "Solo tiene HTML. Míralo con fundaia email received show {} --html",
             email.id
         ));
     }
@@ -208,7 +208,7 @@ async fn list(
         ]);
     }
     table.print_or(
-        "  No ha llegado nada: activa la recepción con fundaia email domains set <dominio> --receiving on",
+        "  No ha llegado nada. Activa la recepción con fundaia email domains set <dominio> --receiving on",
     );
     Ok(())
 }

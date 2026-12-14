@@ -147,7 +147,7 @@ impl PhaseView {
             .map_or(Duration::ZERO, |(_, since)| since.elapsed());
 
         let line = format!(
-            "  {} {} · lleva {} · quedan {}",
+            "  {} {}: lleva {}, quedan {}",
             theme::PENDING.style(theme::accent()),
             sanitise::plain(&phase.label),
             format_millis(self.began.elapsed().as_millis() as i64),
@@ -189,7 +189,7 @@ pub fn phase_line(phase: &UpgradePhase, width: usize) -> String {
             theme::muted(),
             approximately(phase.estimated_seconds),
         ),
-        PhaseStatus::Unknown => ("?", theme::muted(), "—".to_owned()),
+        PhaseStatus::Unknown => ("?", theme::muted(), String::new()),
     };
     let label = sanitise::plain(&phase.label);
     let padding = " ".repeat(width.saturating_sub(display_width(&label)));
@@ -201,10 +201,12 @@ pub fn phase_line(phase: &UpgradePhase, width: usize) -> String {
 }
 
 fn took(phase: &UpgradePhase) -> String {
-    phase.started_at.as_deref().map_or_else(
-        || "—".to_owned(),
-        |started| elapsed(started, phase.finished_at.as_deref()),
-    )
+    phase
+        .started_at
+        .as_deref()
+        .map_or_else(String::new, |started| {
+            elapsed(started, phase.finished_at.as_deref())
+        })
 }
 
 fn muted_unless_failed(status: PhaseStatus) -> Style {
@@ -384,6 +386,6 @@ mod tests {
         phase.started_at = Some("2026-11-16T12:00:00.000Z".to_owned());
         phase.finished_at = Some("2026-11-16T12:00:38.000Z".to_owned());
         let line = theme::silenced(|| phase_line(&phase, 0));
-        assert_eq!(line, "  ✔ Fase 0  38.0s");
+        assert_eq!(line, "  ✔ Fase 0  38,0s");
     }
 }

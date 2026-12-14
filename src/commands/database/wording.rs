@@ -46,7 +46,7 @@ pub fn estimate_sentence(estimate: &Estimate) -> String {
 pub fn disk_warning(estimate: &Estimate) -> Option<String> {
     (estimate.fits == Some(false)).then(|| {
         format!(
-            "No cabe en el disco del servidor: hacen falta {} libres y quedan {}.",
+            "No cabe en el disco del servidor, porque hacen falta {} libres y quedan {}.",
             human_size(estimate.required_free_bytes),
             human_size(estimate.free_bytes.unwrap_or(0)),
         )
@@ -85,7 +85,7 @@ pub fn upgrade_kind_word(kind: UpgradeKind) -> &'static str {
         UpgradeKind::Minor => "menor",
         UpgradeKind::Major => "mayor",
         UpgradeKind::Pooler => "pooler",
-        UpgradeKind::Unknown => "—",
+        UpgradeKind::Unknown => "desconocida",
     }
 }
 
@@ -204,7 +204,7 @@ mod tests {
         tight.free_bytes = Some(400 * 1024 * 1024);
         assert_eq!(
             disk_warning(&tight).unwrap(),
-            "No cabe en el disco del servidor: hacen falta 1.1 GB libres y quedan 400.0 MB."
+            "No cabe en el disco del servidor, porque hacen falta 1,1 GB libres y quedan 400,0 MB."
         );
     }
 

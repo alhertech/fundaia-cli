@@ -36,7 +36,7 @@ pub async fn attention(client: &ApiClient, format: Format) -> Result<()> {
         );
         for item in grouped {
             let subject = item.service.as_ref().map_or_else(String::new, |service| {
-                format!("{} · ", sanitise::plain(&service.name))
+                format!("{}: ", sanitise::plain(&service.name))
             });
             print_finding(
                 &item.severity,
@@ -59,7 +59,7 @@ pub async fn health(client: &ApiClient, project_reference: &str, format: Format)
     let health = &answer.body.health;
     println!();
     println!(
-        "  {} {} · {}",
+        "  {} {}: {}",
         "●".style(verdict_style(&health.verdict)),
         sanitise::plain(&project.name).style(theme::strong()),
         verdict_word(&health.verdict).style(verdict_style(&health.verdict)),
@@ -88,15 +88,23 @@ pub async fn health(client: &ApiClient, project_reference: &str, format: Format)
         println!();
         println!(
             "  {} {}",
-            "Workflows en rojo:".style(theme::danger()),
+            "Están en rojo los workflows".style(theme::danger()),
             sanitise::plain(&health.workflows.failing_workflows.join(", "))
         );
     }
     if health.pending_approvals > 0 {
         println!(
-            "  {} {} · `fundaia approvals {}`",
-            "Despliegues por aprobar:".style(theme::warning()),
-            health.pending_approvals,
+            "  {} (`fundaia approvals {}`)",
+            format!(
+                "{} {} por aprobar",
+                health.pending_approvals,
+                if health.pending_approvals == 1 {
+                    "despliegue"
+                } else {
+                    "despliegues"
+                }
+            )
+            .style(theme::warning()),
             project.slug
         );
     }
@@ -119,7 +127,7 @@ pub async fn diagnose(
     let diagnosis = &answer.body.diagnosis;
     println!();
     println!(
-        "  {} {} · {}",
+        "  {} {}: {}",
         "●".style(verdict_style(&diagnosis.verdict)),
         sanitise::plain(&service.name).style(theme::strong()),
         verdict_word(&diagnosis.verdict).style(verdict_style(&diagnosis.verdict)),
@@ -168,7 +176,7 @@ pub async fn audit_variables(
             Cell::plain(problem.service.as_deref().unwrap_or("compartida")),
             Cell::plain(truncate(&problem.reference, 50)),
             Cell::styled(problem_word(&problem.kind), theme::danger()),
-            Cell::plain(problem.suggestion.as_deref().unwrap_or("—")),
+            Cell::plain(problem.suggestion.as_deref().unwrap_or("")),
         ]);
     }
     table.print();
@@ -218,7 +226,7 @@ pub async fn grep(
         println!(
             "{}",
             format!(
-                "Ninguna línea contiene «{}» en las últimas {} horas.",
+                "Ninguna línea contiene \"{}\" en las últimas {} horas.",
                 sanitise::plain(query.text),
                 query.hours.unwrap_or(24)
             )
@@ -308,11 +316,12 @@ pub async fn dependencies(
     if dependencies.redeploy_after_change.is_empty() {
         println!(
             "  {}",
-            "Nada depende de él: un cambio no obliga a redesplegar nada más.".style(theme::muted())
+            "Nada depende de él, así que un cambio no obliga a redesplegar nada más."
+                .style(theme::muted())
         );
     } else {
         println!(
-            "  Tras un cambio, redesplegar en este orden: {}",
+            "  Tras un cambio, redespliega {} en este orden",
             sanitise::plain(&dependencies.redeploy_after_change.join(" → "))
         );
     }
@@ -388,8 +397,9 @@ pub async fn compare(
         };
         println!("  {:<16} {}", label, word.style(style));
     }
-    let live =
-        |seconds: Option<i64>| seconds.map_or_else(|| "—".to_owned(), |s| format_millis(s * 1000));
+    let live = |seconds: Option<i64>| {
+        seconds.map_or_else(|| "sin datos".to_owned(), |s| format_millis(s * 1000))
+    };
     println!(
         "  {:<16} {} {} {}",
         "hasta en marcha",
@@ -404,8 +414,8 @@ pub async fn compare(
         for change in &comparison.changes {
             table.push(vec![
                 Cell::plain(&change.field),
-                Cell::plain(truncate(change.before.as_deref().unwrap_or("—"), 50)),
-                Cell::plain(truncate(change.after.as_deref().unwrap_or("—"), 50)),
+                Cell::plain(truncate(change.before.as_deref().unwrap_or(""), 50)),
+                Cell::plain(truncate(change.after.as_deref().unwrap_or(""), 50)),
             ]);
         }
         table.print();
@@ -447,7 +457,7 @@ pub async fn probe(
                 "  {} {} {}",
                 request.style(theme::strong()),
                 theme::ARROW.style(theme::muted()),
-                parts.join(" · ")
+                parts.join(", ")
             );
         }
         _ => println!(
@@ -491,7 +501,7 @@ pub async fn wake(
 
     let state = &answer.body.state;
     println!(
-        "  {} {} · {}",
+        "  {} {}: {}",
         theme::state_dot(state),
         sanitise::plain(&service.name).style(theme::strong()),
         theme::state_word(state).style(theme::state_style(state)),
@@ -651,7 +661,7 @@ pub async fn import(
     let text = std::fs::read_to_string(Path::new(file))
         .with_context(|| format!("could not read {file}"))?;
     let manifest: serde_json::Value = serde_json::from_str(&text).map_err(|_| {
-        Refused::invalid(format!("{file} no es JSON: exporta el proyecto de nuevo"))
+        Refused::invalid(format!("{file} no es JSON. Exporta el proyecto de nuevo"))
     })?;
     let workspace = match workspace_reference {
         Some(reference) => Some(client.find_workspace(Some(reference)).await?.id),
@@ -680,7 +690,7 @@ pub async fn import(
         let why = service
             .reason
             .as_deref()
-            .map(|reason| format!(" — {}", sanitise::plain(reason)))
+            .map(|reason| format!(": {}", sanitise::plain(reason)))
             .unwrap_or_default();
         println!(
             "    {mark} {}{}",
@@ -693,7 +703,7 @@ pub async fn import(
     }
     if !result.missing_secrets.is_empty() {
         println!();
-        println!("  Secretos que el manifiesto no lleva:");
+        println!("  El manifiesto no lleva estos secretos.");
         for missing in &result.missing_secrets {
             let command = match &missing.service {
                 Some(service) => format!(

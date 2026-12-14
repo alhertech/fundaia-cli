@@ -2,13 +2,13 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 pub fn format_millis(millis: i64) -> String {
     if millis < 0 {
-        return "—".to_owned();
+        return "sin datos".to_owned();
     }
     if millis < 1_000 {
         return format!("{millis}ms");
     }
     if millis < 60_000 {
-        return format!("{:.1}s", millis as f64 / 1_000.0);
+        return format!("{}s", super::number::decimal(millis as f64 / 1_000.0, 1));
     }
 
     let minutes = millis / 60_000;
@@ -23,7 +23,7 @@ pub fn millis_between(from: &str, to: &str) -> Option<i64> {
 pub fn elapsed(started: &str, finished: Option<&str>) -> String {
     finished
         .and_then(|finished| millis_between(started, finished))
-        .map_or_else(|| "—".to_owned(), format_millis)
+        .map_or_else(String::new, format_millis)
 }
 
 pub fn epoch_millis(iso: &str) -> Option<i64> {
@@ -98,7 +98,7 @@ const MILLIS_PER_DAY: i64 = 86_400_000;
 
 pub fn madrid_day(iso: &str) -> String {
     let Some(millis) = epoch_millis(iso) else {
-        return "—".to_owned();
+        return "sin fecha".to_owned();
     };
     let local = millis + madrid_offset_millis(millis);
     let (year, month, day) = civil_from_days(local.div_euclid(MILLIS_PER_DAY));
@@ -127,7 +127,7 @@ pub fn relative_time(iso: &str) -> Option<String> {
 }
 
 pub fn when(iso: &str) -> String {
-    relative_time(iso).unwrap_or_else(|| "—".to_owned())
+    relative_time(iso).unwrap_or_else(|| "sin fecha".to_owned())
 }
 
 pub fn relative_since(then: i64) -> String {
@@ -159,20 +159,20 @@ pub fn calendar_day(iso: &str) -> String {
     let date = iso.split('T').next().unwrap_or_default();
     let mut parts = date.split('-');
     let (Some(year), Some(month), Some(day)) = (parts.next(), parts.next(), parts.next()) else {
-        return "—".to_owned();
+        return "sin fecha".to_owned();
     };
     let (Ok(month), Ok(day)) = (month.parse::<usize>(), day.parse::<u32>()) else {
-        return "—".to_owned();
+        return "sin fecha".to_owned();
     };
     match MONTHS.get(month.wrapping_sub(1)) {
         Some(name) => format!("{day} {name} {year}"),
-        None => "—".to_owned(),
+        None => "sin fecha".to_owned(),
     }
 }
 
 pub fn until(iso: &str) -> String {
     epoch_millis(iso).map_or_else(
-        || "—".to_owned(),
+        || "sin fecha".to_owned(),
         |then| words_until((then - now_millis()) / 60_000),
     )
 }
@@ -253,12 +253,12 @@ mod tests {
 
     #[test]
     fn it_should_write_a_dash_for_a_madrid_day_it_cannot_read() {
-        assert_eq!(madrid_day("ayer"), "—");
+        assert_eq!(madrid_day("ayer"), "sin fecha");
     }
 
     #[test]
     fn it_should_write_a_dash_for_a_date_it_cannot_read() {
-        assert_eq!(calendar_day("ayer"), "—");
+        assert_eq!(calendar_day("ayer"), "sin fecha");
     }
 
     #[test]
@@ -304,7 +304,7 @@ mod tests {
 
     #[test]
     fn it_should_print_a_medium_gap_in_seconds() {
-        assert_eq!(format_millis(12_500), "12.5s");
+        assert_eq!(format_millis(12_500), "12,5s");
     }
 
     #[test]
@@ -324,7 +324,7 @@ mod tests {
 
     #[test]
     fn it_should_put_a_dash_where_the_instant_cannot_be_read() {
-        assert_eq!(when("yesterday"), "—");
+        assert_eq!(when("yesterday"), "sin fecha");
     }
 
     #[test]

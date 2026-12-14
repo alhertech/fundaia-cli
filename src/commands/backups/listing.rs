@@ -45,7 +45,7 @@ pub async fn list(
 
 fn print_settings(page: &BackupsPage) {
     let schedules = if page.schedules.is_empty() {
-        "ninguna — este servicio no se copia solo".to_owned()
+        "ninguna, así que este servicio no se copia solo".to_owned()
     } else {
         page.schedules
             .iter()
@@ -57,7 +57,7 @@ fn print_settings(page: &BackupsPage) {
     if let Some(next) = &page.next_at {
         fields.push((
             "siguiente",
-            format!("{} · {}", sanitise::plain(next), until(next)),
+            format!("{} ({})", sanitise::plain(next), until(next)),
         ));
     }
     fields.extend(remote_fields(page));
@@ -83,7 +83,7 @@ fn remote_fields(page: &BackupsPage) -> Vec<(&'static str, String)> {
             .collect();
     }
     let legacy = page.remote.as_deref().map_or_else(
-        || "ninguno — las copias están solo en esta máquina".to_owned(),
+        || "ninguno, así que las copias están solo en esta máquina".to_owned(),
         sanitise::plain,
     );
     vec![("remoto", legacy)]
@@ -115,7 +115,7 @@ fn backups_table(page: &BackupsPage) -> Table {
         if any_running {
             row.push(match backup.phase.as_deref() {
                 Some(phase) => Cell::styled(backup_phase(phase), theme::accent()),
-                None => Cell::styled("—", theme::muted()),
+                None => Cell::styled("", theme::muted()),
             });
         }
         if replicates {
@@ -140,7 +140,7 @@ pub async fn show(client: &ApiClient, backup_id: &str, format: Format) -> Result
 fn print_backup(backup: &Backup) {
     println!();
     println!(
-        "  {} · {}",
+        "  {}: {}",
         backup.id.style(theme::strong()),
         backup_status(backup).style(backup_status_style(&backup.status)),
     );
@@ -171,7 +171,7 @@ fn backup_fields(backup: &Backup) -> Vec<(&'static str, String)> {
         (
             "hecha",
             format!(
-                "{} · {}",
+                "{} ({})",
                 sanitise::plain(&backup.created_at),
                 when(&backup.created_at)
             ),
@@ -188,7 +188,10 @@ fn backup_fields(backup: &Backup) -> Vec<(&'static str, String)> {
         ));
     }
     if backup.locked {
-        fields.push(("guardada", "sí — la retención no la borrará".to_owned()));
+        fields.push((
+            "guardada",
+            "sí, así que la retención no la borrará".to_owned(),
+        ));
     }
     if let Some(reason) = &backup.failure_message {
         fields.push(("fallo", sanitise::plain(reason)));
@@ -220,7 +223,7 @@ fn print_replica(replica: &Replica, width: usize) {
     let uploaded = replica
         .uploaded_at
         .as_deref()
-        .map_or_else(String::new, |at| format!(" · {}", when(at)));
+        .map_or_else(String::new, |at| format!(", {}", when(at)));
     println!(
         "    {kind}{padding}  {}{}",
         status.style(replica_style(state)),
@@ -262,7 +265,7 @@ pub async fn restores(
         println!(
             "  {}",
             format!(
-                "Se puede volver a como estaba antes de {0}: `fundaia backups rollback {0} --confirm {0}`",
+                "Se puede volver a como estaba antes de {0} con `fundaia backups rollback {0} --confirm {0}`",
                 undoable.id
             )
             .style(theme::muted())
@@ -286,7 +289,7 @@ fn restores_table(restores: &[Restore]) -> Table {
     for restore in restores {
         let phase = match restore.phase.as_deref() {
             Some(phase) if restore.status.in_flight() => restore_phase(phase),
-            _ => "—".to_owned(),
+            _ => String::new(),
         };
         table.push(vec![
             Cell::styled(restore.id.clone(), theme::muted()),
@@ -302,7 +305,7 @@ fn restores_table(restores: &[Restore]) -> Table {
             if restore.can_rollback {
                 Cell::styled("se puede", theme::success())
             } else {
-                Cell::styled("—", theme::muted())
+                Cell::styled("no", theme::muted())
             },
         ]);
     }
@@ -406,7 +409,7 @@ mod tests {
     #[test]
     fn it_should_mark_each_replica_in_the_drive_column() {
         let text = rendered(&backups_table(&running_and_replicated()));
-        assert!(text.contains("cifrada ✓ · sin cifrar ✗ sin espacio"));
+        assert!(text.contains("cifrada ✓, sin cifrar ✗ sin espacio"));
     }
 
     #[test]

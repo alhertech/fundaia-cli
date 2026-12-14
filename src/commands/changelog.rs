@@ -65,7 +65,7 @@ pub fn show_history(format: Format) -> Result<()> {
     if seen.is_empty() {
         println!(
             "  {}",
-            "Todavía no hay historial: se escribe la primera vez que cambia la versión."
+            "Todavía no hay historial. Se escribe la primera vez que cambia la versión."
                 .style(theme::muted())
         );
         println!();
@@ -82,7 +82,7 @@ pub fn show_history(format: Format) -> Result<()> {
         };
 
         let mark = if entry.version == current {
-            format!(" {}", "· ahora".style(theme::success()))
+            format!(" {}", "(ahora)".style(theme::success()))
         } else {
             String::new()
         };
@@ -109,7 +109,7 @@ fn print(releases: &[Release], current: &str) {
         };
 
         let mark = if release.version == current {
-            format!("  {}", "· la que estás usando".style(theme::success()))
+            format!("  {}", "(la que estás usando)".style(theme::success()))
         } else {
             String::new()
         };

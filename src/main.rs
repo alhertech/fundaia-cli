@@ -41,7 +41,7 @@ struct Cli {
     #[arg(long, global = true)]
     no_color: bool,
 
-    /// Answer in JSON: one compact value, or one object per line on a stream.
+    /// Answer in JSON, as one compact value or one object per line on a stream.
     /// For scripts and AI agents; `FUNDAIA_JSON=1` says the same thing.
     #[arg(long, global = true)]
     json: bool,
@@ -67,7 +67,7 @@ struct LoginArgs {
     #[arg(long, default_value = "https://infrastructure.fundaia.com")]
     url: String,
 
-    /// The name to save it under: one per account, so `--as-profile reservpark`
+    /// The name to save it under, one per account, so `--as-profile reservpark`
     /// keeps a second account beside the first.
     #[arg(long, default_value = "default")]
     as_profile: String,
@@ -109,9 +109,9 @@ enum Command {
 
     /// Replace this binary with the newest published release.
     ///
-    /// Rarely needed: every command already checks once a day and installs what
-    /// it finds. This is the same work without waiting for that, and the way to
-    /// see what happened when the automatic one stayed quiet.
+    /// Rarely needed, because every command already checks once a day and
+    /// installs what it finds. This is the same work without waiting for that,
+    /// and the way to see what happened when the automatic one stayed quiet.
     Upgrade {
         /// Only say whether there is a newer one.
         #[arg(long)]
@@ -122,7 +122,7 @@ enum Command {
     ///
     /// The file travels inside the binary, so this answers with no instance, no
     /// token and no network. With no arguments it tells what the version you
-    /// are running brought — which is the question the self-update leaves
+    /// are running brought, which is the question the self-update leaves
     /// behind when it replaces the binary halfway through an afternoon.
     Changelog(ChangelogArgs),
 
@@ -139,8 +139,8 @@ enum Command {
     /// Every command, every argument and every exit code, as JSON.
     ///
     /// `completions` for a reader that is not a shell. An agent working out
-    /// what it may do here had `--help` on sixty commands — prose, written for
-    /// a person — or a guess; this is the parser describing itself, so it
+    /// what it may do here had `--help` on sixty commands (prose, written for
+    /// a person) or a guess; this is the parser describing itself, so it
     /// cannot disagree with what the parser accepts. Each command carries what
     /// it does to the platform (`reads`, `writes`, `starts`, `destroys`,
     /// `local`), which is the one thing to know before running it.
@@ -150,14 +150,14 @@ enum Command {
 
     /// What is true about this platform, in one page.
     ///
-    /// The orientation under the commands: that creating a service deploys it,
-    /// that a connection is a reference and never a copy, what each exit code
-    /// means. `schema` is the surface, this is the briefing — the same words
-    /// the instance serves at `/agent.md` and hands to an MCP client on
-    /// connect.
+    /// The orientation under the commands, which says that creating a service
+    /// deploys it, that a connection is a reference and never a copy, and what
+    /// each exit code means. `schema` is the surface and this is the briefing,
+    /// the same words the instance serves at `/agent.md` and hands to an MCP
+    /// client on connect.
     ///
-    /// Travels inside the binary, so it answers with no instance and no token:
-    /// a caller working out what it may do has not signed in yet.
+    /// Travels inside the binary, so it answers with no instance and no token,
+    /// because a caller working out what it may do has not signed in yet.
     Guide,
 
     /// The Claude Code skill for this CLI, generated from its own commands.
@@ -182,7 +182,7 @@ enum Command {
         command: ProjectCommand,
     },
 
-    /// The environments of a project: production, staging…
+    /// The environments of a project, such as production and staging.
     ///
     /// The default one first, each with its services counted. `--env <name>`
     /// on any other command works in one of them.
@@ -203,8 +203,8 @@ enum Command {
         command: ServersCommand,
     },
 
-    /// Where a project announces its deployments, crashes and failed workflows:
-    /// Slack, Discord or any HTTPS endpoint.
+    /// Where a project announces its deployments, crashes and failed workflows,
+    /// such as Slack, Discord or any HTTPS endpoint.
     Webhooks { project: String },
 
     /// Add a webhook, change one, remove one, or send it a test.
@@ -213,8 +213,9 @@ enum Command {
         command: WebhookCommand,
     },
 
-    /// Where a project ships its logs as they are written: Better Stack,
-    /// Axiom, Datadog, Grafana Loki, OpenTelemetry or any HTTPS endpoint.
+    /// Where a project ships its logs as they are written, such as Better
+    /// Stack, Axiom, Datadog, Grafana Loki, OpenTelemetry or any HTTPS
+    /// endpoint.
     ///
     /// `drains <project>` lists them with how each is doing; `drains add`,
     /// `set`, `test` and `rm` manage them.
@@ -227,8 +228,8 @@ enum Command {
         command: Option<DrainsCommand>,
     },
 
-    /// Visitors and page views of a published service, counted at the
-    /// gateway with no script and no cookies: totals against the previous
+    /// Visitors and page views of a published service, counted at the gateway
+    /// with no script and no cookies. It shows totals against the previous
     /// period, a sparkline, and the top pages, sources, countries, browsers,
     /// systems and devices. Without a service, the whole project.
     Analytics(AnalyticsArgs),
@@ -239,7 +240,7 @@ enum Command {
     /// One service in detail.
     Service { project: String, service: String },
 
-    /// The picture of a project: where each service sits, and how to move it.
+    /// The picture of a project, which shows where each service sits and how to move it.
     Canvas {
         #[command(subcommand)]
         command: CanvasCommand,
@@ -251,13 +252,13 @@ enum Command {
     /// What a Claude Code component runs on, and changing it.
     ///
     /// With no option it prints the model, the effort and whether a token is
-    /// configured — never the token. Each option changes one thing and only
+    /// configured, never the token. Each option changes one thing and only
     /// that; the container restarts to pick it up.
     Agent(AgentArgs),
 
     /// Rename a service.
     ///
-    /// A contract change rather than a label: the expressions that name it and
+    /// A contract change rather than a label. The expressions that name it and
     /// the internal addresses that call it are rewritten with it, and its public
     /// hostname follows on the next deployment.
     Rename {
@@ -266,7 +267,7 @@ enum Command {
         name: String,
     },
 
-    /// The components on offer: databases, storage and Claude Code.
+    /// The components on offer, which are databases, storage and Claude Code.
     ///
     /// What it lists is what *this account* may add. An instance offers some
     /// components to its owner only, and they are absent rather than shown and
@@ -276,19 +277,19 @@ enum Command {
         command: Option<TemplatesCommand>,
     },
 
-    /// El botón «Desplegar en Fundaia» para el README de una plantilla o de un
+    /// El botón Desplegar en Fundaia para el README de una plantilla o de un
     /// repositorio de GitHub.
     ///
     /// Imprime el Markdown listo para pegar (`--html` para HTML). Quien lo pulse
-    /// entra, elige su espacio y confirma: no se crea nada al generarlo. Con
+    /// entra, elige su espacio y confirma. No se crea nada al generarlo. Con
     /// `--json`, el enlace, la imagen del botón, los dos fragmentos y lo que crea.
     DeployLink(DeployLinkArgs),
 
     /// Send the code in a directory and deploy it.
     ///
-    /// For a service created with `--upload`: there is no repository to read, so
-    /// this *is* the push. The directory is packed honouring `.gitignore` and
-    /// `.fundaiaignore`, with `.git` and `node_modules` always left out.
+    /// For a service created with `--upload`, where there is no repository to
+    /// read, this *is* the push. The directory is packed honouring `.gitignore`
+    /// and `.fundaiaignore`, with `.git` and `node_modules` always left out.
     Up(UpArgs),
 
     /// What has been uploaded to a service, newest first.
@@ -305,7 +306,7 @@ enum Command {
 
     /// Put a previous deployment back, by its number.
     ///
-    /// Never frozen: going back is the way out of a bad release.
+    /// Never frozen, because going back is the way out of a bad release.
     Rollback(RollbackArgs),
 
     /// Stop a deployment that has not finished.
@@ -329,13 +330,13 @@ enum Command {
     /// Deploy, restart, sleep or wake several services at once, or all of an
     /// environment.
     ///
-    /// Without service names, every service of the environment (`--env`, or
-    /// the default one). Deploying goes providers first, through the same
-    /// checks as one deployment; each refusal comes back with its reason and
-    /// never stops the rest. It does not wait: `history` follows each one.
+    /// Without service names, every service of the environment (`--env`, or the
+    /// default one). Deploying goes providers first, through the same checks as
+    /// one deployment; each refusal comes back with its reason and never stops
+    /// the rest. It does not wait, and `history` follows each one.
     Bulk(BulkArgs),
 
-    /// Secret URLs that deploy a service from outside: a CI job, a CMS, a cron.
+    /// Secret URLs that deploy a service from outside, such as a CI job, a CMS or a cron.
     Hooks {
         #[command(subcommand)]
         command: HookCommand,
@@ -349,15 +350,15 @@ enum Command {
         #[arg(long, default_value_t = 15)]
         limit: usize,
 
-        /// Only the deployments of one commit: the build, a retry, a rollback
-        /// back to it. A hash, or its first seven characters.
+        /// Only the deployments of one commit (the build, a retry, a rollback
+        /// back to it). A hash, or its first seven characters.
         #[arg(long)]
         commit: Option<String>,
     },
 
     /// The code one commit changed, file by file.
     ///
-    /// Without a hash, the commit the newest deployment shipped — which is what
+    /// Without a hash, the commit the newest deployment shipped, which is what
     /// answers "what went out". `--stat` stops before the patches when the list
     /// of files is all you wanted, and `--file` prints one of them.
     #[command(alias = "show")]
@@ -365,7 +366,7 @@ enum Command {
 
     /// What has been done in a project, newest first.
     ///
-    /// Deployments, variables, domains and who read which logs — manual and
+    /// Deployments, variables, domains and who read which logs, manual and
     /// through this tool alike, because both go through the same services.
     Activity {
         project: String,
@@ -376,17 +377,17 @@ enum Command {
 
     /// Who has been getting into your account, and from where.
     ///
-    /// The failed attempts are in the list on purpose: a successful sign-in
-    /// nobody recognises is normally preceded by attempts nobody recognises.
-    /// Always your own account — the token decides whose, and there is nowhere
-    /// else to point it.
+    /// The failed attempts are in the list on purpose, because a successful
+    /// sign-in nobody recognises is normally preceded by attempts nobody
+    /// recognises. Always your own account, since the token decides whose and
+    /// there is nowhere else to point it.
     #[command(alias = "logins")]
     SignIns {
         #[arg(long, short = 'n', default_value_t = 50)]
         limit: usize,
     },
 
-    /// Your own account: where its notices go, and what deleting it would do.
+    /// Your own account, where its notices go and what deleting it would do.
     Account {
         #[command(subcommand)]
         command: AccountCommand,
@@ -401,7 +402,7 @@ enum Command {
 
     /// The sessions open right now, and closing one.
     ///
-    /// A different question from `sign-ins`, which is history: this is the
+    /// A different question from `sign-ins`, which is history. This is the
     /// present tense, and the only one of the two with anything to press.
     Sessions {
         #[command(subcommand)]
@@ -410,10 +411,11 @@ enum Command {
 
     /// Follow what the platform is doing, live.
     ///
-    /// The terminal half of the notices the web interface shows: a deployment
-    /// somebody else started, a push that deployed on its own, a variable that
-    /// changed under you. With no arguments it is everything this account can
-    /// reach; name a project — or a project and a service — to narrow it.
+    /// The terminal half of the notices the web interface shows, such as a
+    /// deployment somebody else started, a push that deployed on its own or a
+    /// variable that changed under you. With no arguments it is everything this
+    /// account can reach; name a project (or a project and a service) to narrow
+    /// it.
     Watch {
         project: Option<String>,
         service: Option<String>,
@@ -437,7 +439,8 @@ enum Command {
     /// Log lines containing a text, in any service of a project, newest first.
     ///
     /// For an error message whose service you do not know. A sibling of `logs`
-    /// rather than a subcommand of it: `logs <project> <service>` is positional.
+    /// rather than a subcommand of it, because `logs <project> <service>` is
+    /// positional.
     Grep(GrepArgs),
 
     /// What a service reads from, what reads from it, and what to redeploy after it changes.
@@ -458,21 +461,22 @@ enum Command {
     /// come back empty and are listed with the command that sets each; nothing
     /// deploys unless `--deploy`.
     ///
-    /// A `.yml` or `.yaml` file is read as a docker-compose: one service per
-    /// compose service, its image or, with `--repo`, its build directory; its
-    /// variables, first port, named volumes, command and memory. `--project`
-    /// adds them to a project that exists, in `--env`.
+    /// A `.yml` or `.yaml` file is read as a docker-compose. Each compose
+    /// service becomes one service with its image (or, with `--repo`, its build
+    /// directory), its variables, first port, named volumes, command and
+    /// memory. `--project` adds them to a project that exists, in `--env`.
     Import(ImportArgs),
 
-    /// Ready-made stacks of several services, made in one go: WordPress, Ghost,
-    /// Metabase, Umami, n8n, Directus, Plausible, Gitea, Uptime Kuma, Listmonk…
+    /// Ready-made stacks of several services, made in one go, such as
+    /// WordPress, Ghost, Metabase, Umami, n8n, Directus, Plausible, Gitea,
+    /// Uptime Kuma and Listmonk.
     Stack {
         #[command(subcommand)]
         command: StackCommand,
     },
 
-    /// A second service made from one that exists, in the same environment:
-    /// same source, settings and variables (secrets encrypted again,
+    /// A second service made from one that exists, in the same environment,
+    /// with the same source, settings and variables (secrets encrypted again,
     /// references kept), new empty volumes at the same paths and no hostname.
     /// It deploys unless `--no-deploy`.
     Duplicate {
@@ -487,7 +491,7 @@ enum Command {
         no_deploy: bool,
     },
 
-    /// Two deployments of a service side by side: code, variables, configuration.
+    /// Two deployments of a service side by side, comparing code, variables and configuration.
     ///
     /// Without numbers, the newest against the one before it.
     Compare {
@@ -499,7 +503,7 @@ enum Command {
         to: Option<u32>,
     },
 
-    /// A GET to the service's own container: status, latency, content type, body.
+    /// A GET to the service's own container, showing its status, latency, content type and body.
     ///
     /// Never wakes a sleeping service and never leaves the machine.
     Probe {
@@ -513,7 +517,7 @@ enum Command {
     /// Start a sleeping or crashed service now, and wait for its health check.
     Wake { project: String, service: String },
 
-    /// The containers serving a service: the main one and its replicas, with
+    /// The containers serving a service (the main one and its replicas), with
     /// the server each runs on. Change how many with `fundaia settings …
     /// --replicas`.
     Replicas { project: String, service: String },
@@ -534,9 +538,9 @@ enum Command {
         id: String,
     },
 
-    /// The pipelines of a project: `.fundaia/workflows/*.yml`, run here.
+    /// The pipelines of a project, written in `.fundaia/workflows/*.yml` and run here.
     ///
-    /// GitHub Actions' file format without GitHub Actions: a push, a schedule
+    /// GitHub Actions' file format without GitHub Actions. A push, a schedule
     /// or `workflows run` makes a run, each job is one container of the image
     /// it names, and the log is read back per step.
     Workflows {
@@ -558,7 +562,7 @@ enum Command {
     ///
     /// A push from outside the workspace is held rather than deployed, the way
     /// Railway holds one from outside the team. Whoever pushed is not a member
-    /// here — or GitHub matched no account to their commit at all, which is
+    /// here, or GitHub matched no account to their commit at all, which is
     /// almost always a `git config user.email` nobody added to their account.
     Approvals {
         project: String,
@@ -622,7 +626,7 @@ enum Command {
         project: String,
         service: String,
 
-        /// The window: 24h, 7d, 30d or 90d.
+        /// The window (24h, 7d, 30d or 90d).
         #[arg(long, default_value = "7d")]
         range: String,
     },
@@ -636,11 +640,11 @@ enum Command {
         project: String,
         service: String,
 
-        /// The window: 24h, 7d, 30d or 90d.
+        /// The window (24h, 7d, 30d or 90d).
         #[arg(long, default_value = "24h")]
         range: String,
 
-        /// Narrows the list: answered, failed or rejected. The counts do not move.
+        /// Narrows the list to answered, failed or rejected. The counts do not move.
         #[arg(long)]
         outcome: Option<String>,
     },
@@ -659,7 +663,7 @@ enum Command {
         command: SharedCommand,
     },
 
-    /// The rows inside a database component: its tables, a query, a change.
+    /// The rows inside a database component (its tables, a query, a change).
     ///
     /// PostgreSQL, MySQL, SQLite and ClickHouse components take SQL; MongoDB
     /// takes a JSON command document (`{"find": "users", "filter": {…}}`). `query` is
@@ -677,7 +681,7 @@ enum Command {
     /// A private repository belonging to another account is invisible to this
     /// platform until that account grants it, and GitHub reports the refusal as a
     /// 403 about *write* access on a command that asked to read. Only the owner
-    /// can grant it, so `access request` emails them a link that does it — and the
+    /// can grant it, so `access request` emails them a link that does it, and the
     /// service redeploys itself the moment the permission lands.
     Access {
         #[command(subcommand)]
@@ -691,7 +695,7 @@ enum Command {
         command: BackupCommand,
     },
 
-    /// Versiones nuevas de una base PostgreSQL del catálogo: verlas con su
+    /// Versiones nuevas de una base PostgreSQL del catálogo, para verlas con su
     /// tiempo estimado, actualizar esperando cada fase y volver atrás una mayor.
     Database {
         #[command(subcommand)]
@@ -724,7 +728,7 @@ enum Command {
         provider: String,
     },
 
-    /// Undo a connection: the consumer stops reading the provider's variables.
+    /// Undo a connection. The consumer stops reading the provider's variables.
     Disconnect {
         project: String,
         /// The service that was reading the variables.
@@ -754,7 +758,7 @@ enum Command {
         command: ConfigCommand,
     },
 
-    /// What a service turned out to offer: framework, port, endpoints.
+    /// What a service turned out to offer (framework, port, endpoints).
     #[command(alias = "offers")]
     Capabilities { project: String, service: String },
 
@@ -784,13 +788,14 @@ enum Command {
         off: bool,
     },
 
-    /// Deployments across every project you can reach: what is in flight now
-    /// and what finished in the last 24 hours, newest first.
+    /// Deployments across every project you can reach, with what is in flight
+    /// now and what finished in the last 24 hours, newest first.
     ///
-    /// Each row is one deployment: project and service, its status, the six
-    /// stages, why it ran, who, the commit and how long it took. `--active`
-    /// keeps what is queued, building or deploying; `--failed` what failed or
-    /// crashed. `fundaia cancel <project> <service>` stops one in flight.
+    /// Each row is one deployment, showing its project and service, its status,
+    /// the six stages, why it ran and who ran it, the commit and how long it
+    /// took. `--active` keeps what is queued, building or deploying; `--failed`
+    /// what failed or crashed. `fundaia cancel <project> <service>` stops one
+    /// in flight.
     Deployments {
         /// Only what is queued, building or deploying.
         #[arg(long, conflicts_with = "failed")]
@@ -804,9 +809,9 @@ enum Command {
         limit: usize,
     },
 
-    /// A public status page for a project: each service operational, degraded
-    /// or down, its incidents and maintenance, and its uptime over 90 days, at
-    /// an unguessable address anyone can open without signing in.
+    /// A public status page for a project, showing each service as operational,
+    /// degraded or down, its incidents and maintenance, and its uptime over 90
+    /// days, at an unguessable address anyone can open without signing in.
     ///
     /// `on` publishes it and `off` withdraws it; nothing prints where it stands
     /// and what a visitor sees. Only the names of the services chosen appear.
@@ -823,7 +828,7 @@ enum Command {
     #[command(alias = "costes")]
     Costs(CostsArgs),
 
-    /// Los planes de la plataforma: cuota, uso incluido, límites por servicio,
+    /// Los planes de la plataforma, con cuota, uso incluido, límites por servicio,
     /// precios por unidad y si quedan plazas. IVA incluido.
     ///
     /// La cuota incluye esa misma cantidad de uso; lo que pase de ahí se cobra
@@ -842,7 +847,7 @@ enum Command {
     #[command(alias = "facturacion")]
     Billing(commands::invoicing::BillingArgs),
 
-    /// A project's monthly budget: show it, set it in euros or take it away.
+    /// A project's monthly budget. Show it, set it in euros or take it away.
     ///
     /// Every member is emailed, the project's webhooks told and the history
     /// written at 50, 80 and 100 %, once per month and amount. `--action sleep`
@@ -852,9 +857,9 @@ enum Command {
     #[command(alias = "presupuesto")]
     Budget(BudgetArgs),
 
-    /// Where to spend less: memory nobody uses, apps nobody visits that never
-    /// sleep, idle environments, oversized volumes, idle replicas. Each with
-    /// its monthly saving and the action that resolves it.
+    /// Where to spend less, such as memory nobody uses, apps nobody visits that
+    /// never sleep, idle environments, oversized volumes and idle replicas.
+    /// Each with its monthly saving and the action that resolves it.
     ///
     /// `apply <id>` resolves one (`--action` to choose, `--confirm <slug>` to
     /// delete an environment); `dismiss <id>` hides it.
@@ -868,7 +873,7 @@ enum Command {
         command: DigestCommand,
     },
 
-    /// The status page of this instance, at /estado: its own components
+    /// The status page of this instance, at /estado, with its own components
     /// measured live, its incidents and its maintenance. Anyone can read it;
     /// only an owner of the instance posts with `incident` and `maintenance`.
     PlatformStatus {
@@ -876,9 +881,9 @@ enum Command {
         command: Option<StatusTimelineCommand>,
     },
 
-    /// Preview environments: each pull request opened on a repository the
-    /// project builds gets `pr-<number>`, deleted when it closes. `on` or
-    /// `off` turns them on or off; nothing prints where they stand.
+    /// Preview environments, where each pull request opened on a repository the
+    /// project builds gets `pr-<number>`, deleted when it closes. `on` or `off`
+    /// turns them on or off; nothing prints where they stand.
     Previews {
         project: String,
 
@@ -903,9 +908,9 @@ enum Command {
     /// deploy it if there is one. For a registry image or a catalogue component.
     Pull { project: String, service: String },
 
-    /// Run a command on this machine with the service's variables, resolved
-    /// as its container gets them: `fundaia run tienda web -- npm run dev`.
-    /// Nothing is written to disk and no value is printed; sealed and
+    /// Run a command on this machine with the service's variables, resolved as
+    /// its container gets them, for example `fundaia run tienda web -- npm run
+    /// dev`. Nothing is written to disk and no value is printed; sealed and
     /// write-only variables stay out. The command's exit code is ours.
     Run {
         project: String,
@@ -973,13 +978,14 @@ enum Command {
         password: Option<String>,
     },
 
-    /// Remove the password: anybody with the address reaches it again.
+    /// Remove the password, so anybody with the address reaches it again.
     Unprotect { project: String, service: String },
 
-    /// The last requests the gateway answered for a public service: when,
-    /// method, path (the query's names, never its values), status, time, the
-    /// client's address, and whether the gateway itself refused it. The last
-    /// 500 are kept in memory; `-f` follows them as they arrive.
+    /// The last requests the gateway answered for a public service, showing
+    /// when, the method, the path (the query's names, never its values), the
+    /// status, the time, the client's address, and whether the gateway itself
+    /// refused it. The last 500 are kept in memory; `-f` follows them as they
+    /// arrive.
     Requests(RequestsArgs),
 
     /// Let only these IP addresses or networks reach a public service; the
@@ -1021,13 +1027,13 @@ enum Command {
         confirm: Option<String>,
     },
 
-    /// Monitors: a service's path or any public URL, checked every 30 seconds
-    /// to 10 minutes, or a cron job, backup or worker that pings an address.
+    /// Monitors check a service's path or any public URL every 30 seconds to 10
+    /// minutes, or wait for a cron job, backup or worker that pings an address.
     ///
-    /// After some failures in a row a monitor is down: the workspace is emailed
-    /// and the project's webhooks get `monitor-down`, then `monitor-up` when it
-    /// answers again. A sleeping service is skipped unless the monitor asks to
-    /// wake it, and a check never keeps a service awake. A heartbeat
+    /// After some failures in a row a monitor is down, so the workspace is
+    /// emailed and the project's webhooks get `monitor-down`, then `monitor-up`
+    /// when it answers again. A sleeping service is skipped unless the monitor
+    /// asks to wake it, and a check never keeps a service awake. A heartbeat
     /// (`--heartbeat`) is down when its ping is later than its grace, or when
     /// the job reports a failure.
     Monitors {
@@ -1035,8 +1041,8 @@ enum Command {
         command: MonitorCommand,
     },
 
-    /// Alerts on a service: a pattern in what it prints, or its 5xx rate or its
-    /// p95 latency at the gateway over the last five minutes.
+    /// Alerts on a service, for a pattern in what it prints or for its 5xx rate
+    /// or p95 latency at the gateway over the last five minutes.
     ///
     /// Firing and resolving email the workspace, post `log-alert`,
     /// `error-rate-high` or `latency-high` (and their `-resolved`) to the
@@ -1045,14 +1051,14 @@ enum Command {
         #[command(subcommand)]
         command: AlertCommand,
     },
-    /// The rules the gateway applies to a public service: redirects, response
-    /// headers, CORS, path routes and error pages. `--try` says what it would
+    /// The rules the gateway applies to a public service (redirects, response
+    /// headers, CORS, path routes and error pages). `--try` says what it would
     /// do with an address, without sending anything.
     Rules(RulesArgs),
 
-    /// Redirects the gateway answers itself, without waking the service: from
-    /// one of its hostnames to another host, keeping path and query, or from a
-    /// path (`/old`, `/blog/*` with `:splat` in the target).
+    /// Redirects the gateway answers itself, without waking the service, either
+    /// from one of its hostnames to another host, keeping path and query, or
+    /// from a path (`/old`, `/blog/*` with `:splat` in the target).
     Redirects {
         #[command(subcommand)]
         command: RedirectCommand,
@@ -1080,7 +1086,7 @@ enum Command {
     /// and the waiting page a browser sees while a sleeping service wakes.
     ErrorPage(ErrorPageArgs),
 
-    /// Freeze deployments: now, until a moment, or on a recurring window.
+    /// Freeze deployments now, until a moment, or on a recurring window.
     ///
     /// While frozen, what deploys on its own (a push, a tag, a new image, a
     /// deploy hook, a scheduled deploy, an automatic promotion) waits and goes
@@ -1098,7 +1104,7 @@ enum Command {
         command: ScheduleCommand,
     },
 
-    /// Ask Fundaia's assistant in plain words: it investigates with your own
+    /// Ask Fundaia's assistant in plain words. It investigates with your own
     /// permissions and answers with what it found.
     ///
     /// A change it suggests (a deploy, a variable, a monitor) runs only after
@@ -1108,41 +1114,42 @@ enum Command {
     /// credit.
     Ask(AskArgs),
 
-    /// Find anything by name across every project you can see: projects,
-    /// services, environments, deployments (sha prefix, commit message or
-    /// author), domains, variable names, monitors, workflow runs and guides.
+    /// Find anything by name across every project you can see, including
+    /// projects, services, environments, deployments (sha prefix, commit
+    /// message or author), domains, variable names, monitors, workflow runs and
+    /// guides.
     Search(SearchArgs),
-    /// The community forum of this instance: questions, ideas and projects,
-    /// readable by anyone and indexed by search engines.
+    /// The community forum of this instance, with questions, ideas and
+    /// projects, readable by anyone and indexed by search engines.
     ///
     /// Without a subcommand, the conversations of the moment, pinned first.
     /// Writing needs a signed-in account; at most five conversations and thirty
     /// replies an hour, instance owners excepted (exit 8 says when to retry).
     Forum(ForumArgs),
 
-    /// El chat del equipo de un proyecto: canales, hilos, reacciones, menciones
-    /// y mensajes fijados.
+    /// El chat del equipo de un proyecto, con canales, hilos, reacciones,
+    /// menciones y mensajes fijados.
     ///
-    /// Sin subcomando, la bandeja: lo que no has leído en cada proyecto y dónde
-    /// te mencionaron; con --project, los canales de ese proyecto. #general
-    /// existe en todos y Fundaia escribe en él solo: despliegues, caídas,
+    /// Sin subcomando, la bandeja con lo que no has leído en cada proyecto y
+    /// dónde te mencionaron; con --project, los canales de ese proyecto. #general
+    /// existe en todos, y en él Fundaia avisa por sí sola de despliegues, caídas,
     /// monitores y alertas. Una mención se escribe @login o @Nombre (o
     /// <@usr_…>), @todos avisa a todo el equipo y T-12 enlaza la tarjeta.
     Chat(ChatArgs),
 
-    /// El tablero kanban de un proyecto: tarjetas T-1, T-2… en Por hacer, En
+    /// El tablero kanban de un proyecto, con tarjetas T-1, T-2… en Por hacer, En
     /// curso, En revisión y Hecho.
     ///
     /// Sin subcomando, el tablero por columnas con el resumen. Un commit que
-    /// nombra T-12 la lleva a En revisión cuando llega a producción, y «cierra
-    /// T-12» (closes, fixes, arregla, resuelve) a Hecho.
+    /// nombra T-12 la lleva a En revisión cuando llega a producción, y "cierra
+    /// T-12" (closes, fixes, arregla, resuelve) a Hecho.
     Board(BoardArgs),
 
-    /// Correo de un proyecto: envíos, dominios con DKIM, claves de la API
+    /// Correo de un proyecto (envíos, dominios con DKIM, claves de la API
     /// fundaia-send, audiencias, difusiones, plantillas, webhooks y
-    /// correo entrante.
+    /// correo entrante).
     ///
-    /// Sin subcomando, el resumen: cómo sale el correo (en el modo de pruebas,
+    /// Sin subcomando, el resumen de cómo sale el correo (en el modo de pruebas,
     /// nada sale de la plataforma), lo que falta para empezar, los últimos 30
     /// días, la dirección de la API y el SMTP. Un dominio envía cuando sus
     /// registros DNS verifican; una clave se imprime una sola vez.
@@ -1154,7 +1161,7 @@ struct ChatArgs {
     #[command(subcommand)]
     command: Option<ChatCommand>,
 
-    /// El proyecto: su id, slug o nombre. Sin él, el único que ves.
+    /// El proyecto, por su id, slug o nombre. Sin él, el único que ves.
     #[arg(long, global = true, value_name = "PROYECTO")]
     project: Option<String>,
 }
@@ -1188,8 +1195,8 @@ enum ChatCommand {
         text: Vec<String>,
     },
 
-    /// Borra un mensaje tuyo (nadie más puede): queda «mensaje borrado» en su
-    /// sitio, sus respuestas siguen y a los 30 días su texto se borra del todo.
+    /// Borra un mensaje tuyo (nadie más puede). En su sitio queda "mensaje
+    /// borrado", sus respuestas siguen y a los 30 días su texto se borra del todo.
     Delete {
         /// El mensaje (msg_…).
         message: String,
@@ -1199,7 +1206,7 @@ enum ChatCommand {
         confirm: Option<String>,
     },
 
-    /// Pon tu reacción a un mensaje, o quítala si ya estaba: 👍 🎉 ❤️ 👀 🚀 😂 🙏 ✅.
+    /// Pon tu reacción a un mensaje, o quítala si ya estaba. Puede ser 👍 🎉 ❤️ 👀 🚀 😂 🙏 o ✅.
     React {
         /// El mensaje (msg_…).
         message: String,
@@ -1224,7 +1231,7 @@ enum ChatCommand {
         words: Vec<String>,
     },
 
-    /// Abre un canal: minúsculas, números y guiones (frontend, incidencias).
+    /// Abre un canal, con un nombre de minúsculas, números y guiones (frontend, incidencias).
     ChannelAdd(ChatChannelAddArgs),
 
     /// Renombra un canal, cambia su tema o de qué avisa, o archívalo y
@@ -1246,7 +1253,7 @@ struct ChatReadArgs {
     #[arg(long, value_name = "N", conflicts_with = "thread")]
     limit: Option<u32>,
 
-    /// Un hilo entero: el mensaje y todas sus respuestas.
+    /// Un hilo entero, con el mensaje y todas sus respuestas.
     #[arg(long, value_name = "MENSAJE", conflicts_with = "channel")]
     thread: Option<String>,
 
@@ -1280,8 +1287,8 @@ struct ChatChannelAddArgs {
     #[arg(long)]
     topic: Option<String>,
 
-    /// Qué le cuenta Fundaia: all (despliegues, caídas, monitores, alertas),
-    /// failures (solo lo que falla) o none (nada, lo normal).
+    /// Qué le cuenta Fundaia, que puede ser all (despliegues, caídas, monitores,
+    /// alertas), failures (solo lo que falla) o none (nada, lo normal).
     #[arg(long, value_parser = ["all", "failures", "none"])]
     announces: Option<String>,
 }
@@ -1304,7 +1311,7 @@ struct ChatChannelEditArgs {
     #[arg(long, value_parser = ["all", "failures", "none"])]
     announces: Option<String>,
 
-    /// Archívalo: deja de salir en la lista y nadie escribe en él.
+    /// Archívalo, para que deje de salir en la lista y nadie escriba en él.
     #[arg(long, conflicts_with = "restore")]
     archive: bool,
 
@@ -1318,12 +1325,12 @@ struct BoardArgs {
     #[command(subcommand)]
     command: Option<BoardCommand>,
 
-    /// El proyecto: su id, slug o nombre. Sin él, el único que ves.
+    /// El proyecto, por su id, slug o nombre. Sin él, el único que ves.
     #[arg(long, global = true, value_name = "PROYECTO")]
     project: Option<String>,
 
-    /// Solo las tarjetas de alguien: me, nadie (sin asignar), un email, un
-    /// login o un nombre.
+    /// Solo las tarjetas de alguien, que puede ser me, nadie (sin asignar), un
+    /// email, un login o un nombre.
     #[arg(long, value_name = "PERSONA")]
     assignee: Option<String>,
 
@@ -1342,7 +1349,7 @@ struct BoardArgs {
 
 #[derive(Subcommand)]
 enum BoardCommand {
-    /// Una tarjeta entera: su descripción y su historia (movimientos,
+    /// Una tarjeta entera, con su descripción y su historia (movimientos,
     /// asignaciones, comentarios y los despliegues que la nombraron).
     Show {
         /// T-12, 12 o su id (crd_…).
@@ -1352,7 +1359,7 @@ enum BoardCommand {
     /// Añade una tarjeta (a Por hacer si no dices otra columna) y dice su T-n.
     Add(BoardAddArgs),
 
-    /// Mueve una tarjeta de columna: todo, doing, review o done (o por-hacer,
+    /// Mueve una tarjeta de columna, a todo, doing, review o done (o por-hacer,
     /// en-curso, revision, hecho).
     Move {
         /// T-12, 12 o su id (crd_…).
@@ -1369,7 +1376,7 @@ enum BoardCommand {
     /// Cambia lo que pases y deja el resto como está.
     Edit(BoardEditArgs),
 
-    /// Archiva una tarjeta: sale del tablero y `board restore` la devuelve.
+    /// Archiva una tarjeta, que sale del tablero hasta que `board restore` la devuelve.
     Archive {
         /// T-12, 12 o su id (crd_…).
         card: String,
@@ -1409,11 +1416,11 @@ struct BoardAddArgs {
     #[arg(long, value_name = "PRIORIDAD")]
     priority: Option<String>,
 
-    /// Quién la lleva: me, un email, un login o un nombre del equipo.
+    /// Quién la lleva, que puede ser me, un email, un login o un nombre del equipo.
     #[arg(long, value_name = "PERSONA")]
     assignee: Option<String>,
 
-    /// El servicio del que va: su id, slug o nombre.
+    /// El servicio del que va, por su id, slug o nombre.
     #[arg(long, value_name = "SERVICIO")]
     service: Option<String>,
 
@@ -1430,7 +1437,7 @@ struct BoardAddArgs {
     #[arg(long, value_name = "TEXTO")]
     body: Option<String>,
 
-    /// Hazla de un mensaje del chat (msg_…): lo copia como descripción, un fallo
+    /// Hazla de un mensaje del chat (msg_…). Lo copia como descripción, un fallo
     /// pasa a prioridad alta con su servicio, y el canal se entera.
     #[arg(long, value_name = "MENSAJE")]
     from_message: Option<String>,
@@ -1461,7 +1468,7 @@ struct BoardEditArgs {
     #[arg(long, value_name = "SERVICIO")]
     service: Option<String>,
 
-    /// Sus etiquetas, todas: sustituyen a las que tiene; '' las quita.
+    /// Todas sus etiquetas, que sustituyen a las que tiene; '' las quita.
     #[arg(long = "label", value_name = "ETIQUETA", value_delimiter = ',')]
     labels: Option<Vec<String>>,
 
@@ -1475,7 +1482,7 @@ struct ChangelogArgs {
     /// One version, with or without its `v`. The running one by default.
     ///
     /// Positional, and named `release` in the code, because `--version` is
-    /// clap's and `propagate_version` hands it to every subcommand: an
+    /// clap's and `propagate_version` hands it to every subcommand, so an
     /// argument called `version` collides with it before the parser is even
     /// built. The word somebody types is still a version.
     #[arg(value_name = "VERSION")]
@@ -1485,7 +1492,7 @@ struct ChangelogArgs {
     #[arg(long)]
     all: bool,
 
-    /// What was published after a version: everything an upgrade brought.
+    /// What was published after a version, which is everything an upgrade brought.
     #[arg(long)]
     since: Option<String>,
 
@@ -1495,16 +1502,16 @@ struct ChangelogArgs {
 
     /// Which versions have run here, and since when.
     ///
-    /// A different question from the changelog: that one says what was
-    /// published, this says what was on this machine.
+    /// A different question from the changelog, which says what was published,
+    /// while this says what was on this machine.
     #[arg(long)]
     history: bool,
 
     /// What the platform itself brought, read from the instance.
     ///
-    /// The releases the instance publishes at /novedades, newest first:
-    /// the newest by default, or one version, --since, --all or -n. It
-    /// asks the profile's instance (or --url) and needs no token.
+    /// The releases the instance publishes at /novedades, newest first, showing
+    /// the newest by default, or one version, --since, --all or -n. It asks the
+    /// profile's instance (or --url) and needs no token.
     #[arg(long, conflicts_with = "history")]
     platform: bool,
 }
@@ -1549,7 +1556,7 @@ struct ForumArgs {
     #[command(subcommand)]
     command: Option<ForumCommand>,
 
-    /// Only one category: anuncios, ayuda, ideas, proyectos or general.
+    /// Only one category (anuncios, ayuda, ideas, proyectos or general).
     #[arg(long, value_name = "CATEGORIA")]
     category: Option<String>,
 
@@ -1569,8 +1576,9 @@ struct ForumArgs {
 
 #[derive(Subcommand)]
 enum ForumCommand {
-    /// One conversation whole: its message, every reply with its votes and the
-    /// answer that solved it. Takes the id (thr_…) or the forum address.
+    /// One conversation in full, with its message, every reply and its votes,
+    /// and the answer that solved it. Takes the id (thr_…) or the forum
+    /// address.
     Show { thread: String },
 
     /// Open a conversation. The message comes from --body, --file or stdin.
@@ -1596,7 +1604,7 @@ enum ForumCommand {
         clear: bool,
     },
 
-    /// Instance owner only: pin a conversation, lock it to replies or hide it.
+    /// Pin a conversation, lock it to replies or hide it (instance owner only).
     Moderate(ForumModerateArgs),
 }
 
@@ -1606,7 +1614,7 @@ struct ForumPostArgs {
     #[arg(long, value_name = "CATEGORIA")]
     category: String,
 
-    /// 5 to 120 characters: what someone with the same question would search.
+    /// What someone with the same question would search, in 5 to 120 characters.
     #[arg(long)]
     title: String,
 
@@ -1700,18 +1708,18 @@ enum WorkspaceCommand {
     #[command(alias = "saldo")]
     Credits { workspace: Option<String> },
 
-    /// La facturación de un espacio en este periodo: su plan, lo consumido, lo
-    /// incluido, el exceso, la previsión al cerrar el periodo y el desglose por
-    /// servicio con su salida a internet.
+    /// La facturación de un espacio en este periodo, con su plan, lo consumido,
+    /// lo incluido, el exceso, la previsión al cerrar el periodo y el desglose
+    /// por servicio con su salida a internet.
     #[command(alias = "facturacion")]
     Billing {
-        /// El espacio: su id, slug o nombre. Sin él, el primero.
+        /// El espacio, por su id, slug o nombre. Sin él, el primero.
         #[arg(value_name = "ESPACIO")]
         workspace: Option<String>,
     },
 
     /// Withdraw from the platform subscription within 14 days of starting it (EU right of
-    /// withdrawal): it is canceled at once and the days not used are refunded.
+    /// withdrawal). It is cancelled at once and the days not used are refunded.
     #[command(alias = "desistir")]
     Withdraw {
         workspace: Option<String>,
@@ -1756,7 +1764,7 @@ enum WorkspaceCommand {
     /// how long its billing is kept.
     Closure { workspace: Option<String> },
 
-    /// Close a space: its services stop now and, 30 days later, its projects,
+    /// Close a space. Its services stop now and, 30 days later, its projects,
     /// volumes and copies are deleted. Billing is kept six years. Admins only.
     Close {
         workspace: String,
@@ -1820,17 +1828,17 @@ enum ProjectCommand {
     /// Hand it to another shared space, which is the whole of sharing it.
     Move { project: String, workspace: String },
 
-    /// Star it: it comes first in your lists, and only in yours.
+    /// Star it, so it comes first in your lists, and only in yours.
     Star { project: String },
 
     /// Take the star away.
     Unstar { project: String },
 
-    /// Its picture: say which it is, upload one, look for a logo in its repositories, or remove it.
+    /// Its picture. Say which it is, upload one, look for a logo in its repositories, or remove it.
     Picture {
         project: String,
 
-        /// An image to upload: PNG, JPEG, WebP, GIF, SVG or ICO, up to 512 KB.
+        /// An image to upload, in PNG, JPEG, WebP, GIF, SVG or ICO and up to 512 KB.
         #[arg(long, conflicts_with_all = ["find", "remove"])]
         file: Option<std::path::PathBuf>,
 
@@ -1843,7 +1851,7 @@ enum ProjectCommand {
         remove: bool,
     },
 
-    /// Its notes, in Markdown: print them, or replace them from a file (`-` reads stdin).
+    /// Its notes, in Markdown. Print them, or replace them from a file (`-` reads stdin).
     Notes {
         project: String,
 
@@ -1859,21 +1867,21 @@ enum ProjectCommand {
 
 #[derive(Subcommand)]
 enum HookCommand {
-    /// The deploy hooks of a service: name, a hint of the token, last call.
+    /// The deploy hooks of a service, each with its name, a hint of the token and its last call.
     List { project: String, service: String },
 
     /// Make one, and print its URL once.
     ///
-    /// The URL is the credential: a `POST` to it deploys the service, with
-    /// no account and no token. Keep it where you keep your CI secrets.
+    /// The URL is the credential. A `POST` to it deploys the service, with no
+    /// account and no token. Keep it where you keep your CI secrets.
     Add {
         project: String,
         service: String,
-        /// Who will call it, to recognise it later: `GitHub Actions`, `CMS`…
+        /// Who will call it, to recognise it later, such as `GitHub Actions` or `CMS`.
         name: String,
     },
 
-    /// Revoke one: its URL answers 404 from then on.
+    /// Revoke one, so its URL answers 404 from then on.
     Rm {
         project: String,
         service: String,
@@ -1888,8 +1896,8 @@ enum WebhookCommand {
     ///
     /// Slack, Discord, Microsoft Teams (an incoming webhook or a Workflows
     /// URL), Google Chat (a space webhook) and Telegram are recognised from the
-    /// URL. For Telegram paste
-    /// `https://api.telegram.org/bot<token>/sendMessage?chat_id=<chat>`: the
+    /// URL. For Telegram, paste
+    /// `https://api.telegram.org/bot<token>/sendMessage?chat_id=<chat>`. The
     /// bot token is kept sealed and never shown back. Any other address gets
     /// JSON signed with HMAC-SHA256 in `X-Fundaia-Signature`, and the secret is
     /// printed once. Every event unless `--events` narrows it.
@@ -1907,9 +1915,9 @@ enum WebhookCommand {
         #[arg(long)]
         format: Option<String>,
 
-        /// Which events, comma-separated: deployment-succeeded,
+        /// Which events, comma-separated, among deployment-succeeded,
         /// deployment-failed, service-crashed, service-recovered,
-        /// workflow-failed, task-failed.
+        /// workflow-failed and task-failed.
         #[arg(long, value_delimiter = ',')]
         events: Vec<String>,
     },
@@ -1970,7 +1978,7 @@ enum ServersCommand {
     /// containers, plus the moves still running.
     List,
 
-    /// One server: what it measured last and the environments it holds.
+    /// One server, with what it measured last and the environments it holds.
     Show { server: String },
 
     /// Add a machine to deploy onto. It needs rootless podman with
@@ -1984,8 +1992,8 @@ enum ServersCommand {
     /// Let a cordoned or drained server take new environments again.
     Uncordon { server: String },
 
-    /// Automatic failover: when the server has not answered for five
-    /// minutes, its environments without volumes are redeployed on another.
+    /// Automatic failover. When the server has not answered for five minutes,
+    /// its environments without volumes are redeployed on another.
     Failover {
         server: String,
 
@@ -2012,10 +2020,10 @@ enum ServersCommand {
         confirm: Option<String>,
     },
 
-    /// Put labels on a server, such as `region=eu` or `ssd`, or take them
-    /// off with `--rm`. A key keeps one value: `region=us` replaces
-    /// `region=eu`. Environments that require labels only go to servers
-    /// carrying all of them.
+    /// Put labels on a server, such as `region=eu` or `ssd`, or take them off
+    /// with `--rm`. A key keeps one value, so `region=us` replaces `region=eu`.
+    /// Environments that require labels only go to servers carrying all of
+    /// them.
     Label(ServerLabelArgs),
 
     /// Spread the environments without volumes so that no server's memory in
@@ -2041,9 +2049,9 @@ enum ServersCommand {
         range: String,
     },
 
-    /// The one-liner that prepares a new machine: run it there with sudo and
-    /// it creates the user, enables podman.socket, authorises the platform's
-    /// SSH key and prints the connection to add.
+    /// The one-liner that prepares a new machine. Run it there with sudo and it
+    /// creates the user, enables podman.socket, authorises the platform's SSH
+    /// key and prints the connection to add.
     Bootstrap {
         /// The unprivileged user it creates on the machine.
         #[arg(long, default_value = "deploy")]
@@ -2054,8 +2062,9 @@ enum ServersCommand {
         script: bool,
     },
 
-    /// Try a connection without saving anything: podman's version and memory
-    /// on success, the exact error and a hint otherwise.
+    /// Try a connection without saving anything. It answers with podman's
+    /// version and memory on success, and with the exact error and a hint
+    /// otherwise.
     Test {
         /// ssh://user@host[:port]/run/user/<uid>/podman/podman.sock
         connection: String,
@@ -2071,7 +2080,7 @@ enum ServersCommand {
 struct ServerLabelArgs {
     server: String,
 
-    /// Labels to put: `region=eu`, `ssd`, `gpu=a100`…
+    /// Labels to put, such as `region=eu`, `ssd` or `gpu=a100`.
     labels: Vec<String>,
 
     /// Keys to take off, such as `region` or `ssd`.
@@ -2081,7 +2090,7 @@ struct ServerLabelArgs {
 
 #[derive(Args)]
 struct ServerAddArgs {
-    /// A short name: lowercase letters, digits and hyphens.
+    /// A short name, in lowercase letters, digits and hyphens.
     name: String,
 
     /// ssh://user@host[:port]/run/user/<uid>/podman/podman.sock
@@ -2113,8 +2122,8 @@ enum EnvCommand {
     ///
     /// A copy carries every service with its settings, its source, its
     /// variables (secrets encrypted again, references pointed at the copies,
-    /// databases with new passwords) and volumes at the same paths — never the
-    /// data in them, and no hostname: a public service gets a new one with the
+    /// databases with new passwords) and volumes at the same paths, never the
+    /// data in them, and no hostname. A public service gets a new one with the
     /// environment in it. The copies deploy, providers first.
     New {
         project: String,
@@ -2132,8 +2141,8 @@ enum EnvCommand {
         #[arg(long = "no-deploy")]
         no_deploy: bool,
 
-        /// Delete it on its own after this long: 48h, 7d, 2w (an hour to a
-        /// year). It never expires unless said.
+        /// Delete it on its own after this long, such as 48h, 7d or 2w (an hour
+        /// to a year). It never expires unless said.
         #[arg(long)]
         ttl: Option<String>,
     },
@@ -2145,8 +2154,8 @@ enum EnvCommand {
         name: String,
     },
 
-    /// Delete it, with everything in it: services, containers, volumes and
-    /// their data, backups and hostnames. The default one cannot be deleted.
+    /// Delete it, with everything in it (services, containers, volumes and
+    /// their data, backups and hostnames). The default one cannot be deleted.
     Rm {
         project: String,
         environment: String,
@@ -2162,9 +2171,9 @@ enum EnvCommand {
         environment: String,
     },
 
-    /// Move an environment to another server: services with data stop and
-    /// their volumes are copied, then everything is redeployed there from the
-    /// same commit or image, and the old containers drain and stop.
+    /// Move an environment to another server. Services with data stop and their
+    /// volumes are copied, then everything is redeployed there from the same
+    /// commit or image, and the old containers drain and stop.
     Move {
         project: String,
         environment: String,
@@ -2180,8 +2189,8 @@ enum EnvCommand {
 
     /// Make it delete itself, with everything in it, after a while.
     ///
-    /// Counted from now: 48h, 7d, 2w (an hour to a year), or `never` to
-    /// take the expiry away. The default environment never expires.
+    /// Counted from now, such as 48h, 7d or 2w (an hour to a year), or `never`
+    /// to take the expiry away. The default environment never expires.
     Expire {
         project: String,
         environment: String,
@@ -2194,19 +2203,19 @@ enum EnvCommand {
     /// nothing.
     ///
     /// Every service present in both (or the ones named) starts exactly the
-    /// image the origin serves today, providers first. Variables do not
-    /// travel: each environment keeps its own. A service with no live
+    /// image the origin serves today, providers first. Variables do not travel,
+    /// because each environment keeps its own. A service with no live
     /// deployment in the origin, or one already running that image, is left
     /// alone and says why. `--dry-run` shows what would change.
     Promote(PromoteArgs),
 
     /// Replace the data of one environment's volumes with another's.
     ///
-    /// Volume by volume, at the same mount path: the target's volumes are
+    /// Volume by volume, at the same mount path. The target's volumes are
     /// backed up first, its service is stopped while its data is written and
-    /// started again after. The origin keeps running. The target's name,
-    /// typed back with `--confirm`, is required (its exact name for the
-    /// default environment).
+    /// started again after. The origin keeps running. The target's name, typed
+    /// back with `--confirm`, is required (its exact name for the default
+    /// environment).
     CopyData(CopyDataArgs),
 
     /// Compare the variables of two environments, service by service.
@@ -2237,9 +2246,9 @@ enum EnvCommand {
         no_deploy: bool,
     },
 
-    /// Make an environment require server labels, such as `region=eu` or
-    /// `ssd`: its placement, moves, drains, failovers and rebalances only
-    /// pick servers carrying every one. It does not move by itself.
+    /// Make an environment require server labels, such as `region=eu` or `ssd`,
+    /// so its placement, moves, drains, failovers and rebalances only pick
+    /// servers carrying every one. It does not move by itself.
     Require {
         project: String,
         environment: String,
@@ -2340,7 +2349,7 @@ enum CanvasCommand {
     /// Put one service somewhere, in canvas units.
     ///
     /// x runs to the right and y downwards, the first column sits at 80, and a
-    /// node is 208 wide by 76 tall — so 300 apart horizontally and 130
+    /// node is 208 wide by 76 tall, so 300 apart horizontally and 130
     /// vertically is what the automatic arrangements leave between two of them.
     /// Positions are snapped to the same 8-unit grid a drag snaps to.
     Move {
@@ -2370,7 +2379,7 @@ enum CanvasCommand {
 
 #[derive(Subcommand)]
 enum FixCommand {
-    /// A failed deployment: Claude Code reads its log, fixes it and opens a pull request.
+    /// Claude Code reads a failed deployment's log, fixes it and opens a pull request.
     Deployment {
         project: String,
         service: String,
@@ -2407,7 +2416,7 @@ enum WorkflowCommand {
     /// The workflow files found in the project's repositories, per branch.
     List {
         project: String,
-        /// Look at every branch again first. Slow: one fetch per repository.
+        /// Look at every branch again first. Slow, since it makes one fetch per repository.
         #[arg(long)]
         refresh: bool,
     },
@@ -2451,7 +2460,7 @@ enum WorkflowCommand {
     /// The same commit, file and inputs again, as a new run.
     Rerun { run_id: String },
 
-    /// Per workflow: runs, success rate, durations, failing streak and flakiness.
+    /// Runs, success rate, durations, failing streak and flakiness, per workflow.
     Stats {
         project: String,
         /// How many recent runs to read.
@@ -2483,21 +2492,21 @@ enum VolumeCommand {
         service: String,
     },
 
-    /// Attach one. Nothing is deployed: it is inside the container from the
+    /// Attach one. Nothing is deployed, and it is inside the container from the
     /// next deployment on.
     Add {
         project: String,
         service: String,
-        /// Where it is mounted, as an absolute path: `/data`.
+        /// Where it is mounted, as an absolute path such as `/data`.
         mount_path: String,
     },
 
     /// Change how much disk it may hold, by the id `list` shows.
     ///
-    /// Nothing is deployed: the size is a ceiling, not a mount option, and what
-    /// is billed is what its files occupy. It is refused when the space's
-    /// volumes would add up to more than its plan allows, and when the volume
-    /// already holds more than the new size.
+    /// Nothing is deployed, because the size is a ceiling, not a mount option,
+    /// and what is billed is what its files occupy. It is refused when the
+    /// space's volumes would add up to more than its plan allows, and when the
+    /// volume already holds more than the new size.
     Resize {
         volume_id: String,
         /// The new size in whole gigabytes.
@@ -2578,11 +2587,11 @@ enum DataCommand {
         limit: Option<u64>,
     },
 
-    /// One statement that changes data — UPDATE, INSERT, DELETE, ALTER, or a
-    /// MongoDB command — committed.
+    /// One statement that changes data (UPDATE, INSERT, DELETE, ALTER, or a
+    /// MongoDB command), committed.
     ///
-    /// Run it with `--preview` first: the statement executes and is undone,
-    /// and the count printed is exactly what the real run would touch. MongoDB,
+    /// Run it with `--preview` first. The statement executes and is undone, and
+    /// the count printed is exactly what the real run would touch. MongoDB,
     /// ClickHouse and MySQL schema changes cannot be undone, so their preview
     /// runs nothing and says so. The real run needs `--confirm <service>` and is
     /// written in the project's history with the statement. There is no undo.
@@ -2625,7 +2634,7 @@ enum VariableCommand {
         #[arg(long)]
         secret: bool,
 
-        /// Seal it on the way in: unreadable and unchangeable from the start.
+        /// Seal it on the way in, so it is unreadable and unchangeable from the start.
         #[arg(long)]
         sealed: bool,
 
@@ -2633,7 +2642,7 @@ enum VariableCommand {
         protected: ProtectedFlag,
     },
 
-    /// Seal one: the container keeps receiving it, nobody can read or change it.
+    /// Seal one. The container keeps receiving it, and nobody can read or change it.
     Seal {
         project: String,
         service: String,
@@ -2717,9 +2726,9 @@ struct SettingsArgs {
     #[arg(long = "start-command")]
     start_command: Option<String>,
 
-    /// Deploy on tags instead of branch pushes: a glob such as `v*` deploys
-    /// the newest matching tag, by version. An empty value follows the
-    /// branch again.
+    /// Deploy on tags instead of branch pushes. A glob such as `v*` deploys the
+    /// newest matching tag, by version. An empty value follows the branch
+    /// again.
     #[arg(long = "deploy-tags")]
     deploy_tags: Option<String>,
 
@@ -2734,9 +2743,9 @@ struct SettingsArgs {
     #[arg(long = "health-path")]
     health_path: Option<String>,
 
-    /// What to ask: `auto`, `http`, `tcp`, or `none` for a worker that
-    /// serves nothing. `tcp` is what a database brought in as a plain
-    /// image needs — asking it for HTTP burns the whole budget.
+    /// What to ask (`auto`, `http`, `tcp`, or `none` for a worker that serves
+    /// nothing). `tcp` is what a database brought in as a plain image needs,
+    /// because asking it for HTTP burns the whole budget.
     #[arg(long = "health-probe")]
     health_probe: Option<String>,
 
@@ -2781,8 +2790,8 @@ struct SettingsArgs {
     #[arg(long = "auto-deploy")]
     auto_deploy: Option<bool>,
 
-    /// For a registry image or a catalogue component: deploy on its own
-    /// when a newer image appears behind its tag (checked every six hours).
+    /// For a registry image or a catalogue component, deploy on its own when a
+    /// newer image appears behind its tag (checked every six hours).
     #[arg(long = "auto-update")]
     image_auto_update: Option<bool>,
 
@@ -2794,10 +2803,10 @@ struct SettingsArgs {
     #[arg(long = "cache-ttl")]
     cache_ttl_seconds: Option<u32>,
 
-    /// When it must be on, in local time: `L-V 08:00-20:00`, `todos
-    /// 09:00-18:00`, or several stretches as `"L-V 08:00-14:00 16:00-20:00;
-    /// S 10:00-14:00"` (L M X J V S D). Outside them it sleeps once nothing is
-    /// in flight, and a request still wakes it. `off` removes the hours.
+    /// When it must be on, in local time, such as `L-V 08:00-20:00`, `todos
+    /// 09:00-18:00`, or several stretches as `"L-V 08:00-14:00 16:00-20:00; S
+    /// 10:00-14:00"` (L M X J V S D). Outside them it sleeps once nothing is in
+    /// flight, and a request still wakes it. `off` removes the hours.
     #[arg(long)]
     awake: Option<String>,
 
@@ -2817,13 +2826,13 @@ struct SettingsArgs {
     auto_rollback: Option<bool>,
 
     /// Count visitors and page views at the gateway, with no script and no
-    /// cookies: on or off. Off unless set; on starts counting and off stops
+    /// cookies (on or off). Off unless set; on starts counting and off stops
     /// it, both at once.
     #[arg(long, value_parser = commands::analytics::switch_of)]
     analytics: Option<bool>,
 
-    /// Let the platform choose how many replicas run, between two counts:
-    /// `1-5`. It adds replicas (two at most at a time) once the CPU or the
+    /// Let the platform choose how many replicas run, between two counts such
+    /// as `1-5`. It adds replicas (two at most at a time) once the CPU or the
     /// requests stay above the target for a minute, and takes one away at a
     /// time after a quiet cooldown. Needs `--target-cpu`, `--target-rpm` or
     /// both. `off` leaves the count where it is.
@@ -2839,7 +2848,7 @@ struct SettingsArgs {
     target_rpm: Option<u32>,
 
     /// How long the load must stay under 60 % of the target before a replica
-    /// goes: `300`, `5m`. Five minutes unless set.
+    /// goes, such as `300` or `5m`. Five minutes unless set.
     #[arg(long, requires = "autoscale", value_parser = commands::monitors::parse_seconds)]
     cooldown: Option<u32>,
 
@@ -2866,43 +2875,43 @@ struct DrainTargetArgs {
     #[arg(long)]
     name: Option<String>,
 
-    /// http, loki and otlp: the public https:// address that receives the
-    /// lines (Loki: its /loki/api/v1/push; OTLP: its /v1/logs).
+    /// For http, loki and otlp, the public https:// address that receives the
+    /// lines (its /loki/api/v1/push for Loki, its /v1/logs for OTLP).
     #[arg(long)]
     endpoint: Option<String>,
 
-    /// The destination's credential: Better Stack's source token, an Axiom
-    /// token, a Datadog API key or Loki's password.
+    /// The destination's credential, which is Better Stack's source token, an
+    /// Axiom token, a Datadog API key or Loki's password.
     #[arg(long)]
     secret: Option<String>,
 
-    /// betterstack: the ingesting host, when it is not
+    /// For betterstack, the ingesting host, when it is not
     /// in.logs.betterstack.com.
     #[arg(long)]
     host: Option<String>,
 
-    /// axiom: the dataset to ingest into.
+    /// For axiom, the dataset to ingest into.
     #[arg(long)]
     dataset: Option<String>,
 
-    /// datadog: the site of the account, datadoghq.com unless said.
+    /// For datadog, the site of the account, datadoghq.com unless said.
     #[arg(long)]
     site: Option<String>,
 
-    /// loki: the X-Scope-OrgID tenant.
+    /// For loki, the X-Scope-OrgID tenant.
     #[arg(long)]
     tenant: Option<String>,
 
-    /// loki: the basic-auth user (Grafana Cloud: the instance id).
+    /// For loki, the basic-auth user (the instance id on Grafana Cloud).
     #[arg(long)]
     user: Option<String>,
 
-    /// http and otlp: an extra header, `Name: value`; repeat it for
-    /// several. Values are sealed; only the names are shown.
+    /// For http and otlp, an extra header written as `Name: value`; repeat it
+    /// for several. Values are sealed; only the names are shown.
     #[arg(long = "header", value_parser = commands::drains::header_of)]
     headers: Vec<(String, String)>,
 
-    /// http: ndjson (one object per line, the default) or json (an array).
+    /// For http, ndjson (one object per line, the default) or json (an array).
     #[arg(long = "body", value_parser = ["ndjson", "json"])]
     body_format: Option<String>,
 
@@ -2973,7 +2982,7 @@ struct StatusPageArgs {
     #[arg(long)]
     title: Option<String>,
 
-    /// The services to show, by name and in order, separated by commas:
+    /// The services to show, by name and in order, separated by commas, as in
     /// `--services web,api`.
     #[arg(long)]
     services: Option<String>,
@@ -2985,7 +2994,7 @@ struct StatusPageArgs {
 
 #[derive(Subcommand)]
 enum ProjectStatusCommand {
-    /// Incidents on the page: open one, post how it goes, resolve it.
+    /// Incidents on the page. Open one, post how it goes, resolve it.
     Incident {
         #[command(subcommand)]
         command: ProjectIncidentCommand,
@@ -3003,7 +3012,7 @@ enum ProjectIncidentCommand {
     /// The incidents of the last 90 days, open ones first, with their latest updates.
     List { project: String },
 
-    /// Post an incident at once: a banner on the page and an entry in its feed.
+    /// Post an incident at once, as a banner on the page and an entry in its feed.
     Open {
         project: String,
 
@@ -3011,7 +3020,7 @@ enum ProjectIncidentCommand {
         incident: IncidentFields,
     },
 
-    /// Post an update: a state and what visitors should know.
+    /// Post an update with a state and what visitors should know.
     Update {
         project: String,
 
@@ -3041,7 +3050,7 @@ enum ProjectMaintenanceCommand {
     /// Upcoming, running and recent maintenance windows.
     List { project: String },
 
-    /// Announce a window: while it runs, what it names reads «En mantenimiento»
+    /// Announce a window. While it runs, what it names reads "En mantenimiento"
     /// and does not count against uptime.
     Add {
         project: String,
@@ -3061,7 +3070,7 @@ enum ProjectMaintenanceCommand {
 
 #[derive(Subcommand)]
 enum StatusTimelineCommand {
-    /// The platform's incidents: open one, post how it goes, resolve it. Owner only.
+    /// The platform's incidents. Open one, post how it goes, resolve it. Owner only.
     Incident {
         #[command(subcommand)]
         command: PlatformIncidentCommand,
@@ -3085,7 +3094,7 @@ enum PlatformIncidentCommand {
         incident: IncidentFields,
     },
 
-    /// Post an update: a state and what visitors should know.
+    /// Post an update with a state and what visitors should know.
     Update {
         /// Its id (`sin_…`) or its exact title.
         incident: String,
@@ -3127,11 +3136,11 @@ struct IncidentFields {
     #[arg(long)]
     title: String,
 
-    /// What visitors read first: Markdown-lite (**bold**, `code`, - lists, links).
+    /// What visitors read first, in Markdown-lite (**bold**, `code`, - lists, links).
     #[arg(long)]
     message: String,
 
-    /// How bad it reads: none, minor (the default), major or critical.
+    /// How bad it reads, which is none, minor (the default), major or critical.
     #[arg(long, value_parser = ["none", "minor", "major", "critical"])]
     impact: Option<String>,
 
@@ -3164,8 +3173,9 @@ struct MaintenanceFields {
     #[arg(long)]
     title: String,
 
-    /// When it ends: a moment in the page's time zone (`2026-10-21 04:00`), one
-    /// with a zone, or a duration from the start (`2h`). Seven days at most.
+    /// When it ends, as a moment in the page's time zone (`2026-10-21 04:00`),
+    /// one with a zone, or a duration from the start (`2h`). Seven days at
+    /// most.
     #[arg(long)]
     ends: String,
 
@@ -3198,7 +3208,7 @@ struct BudgetArgs {
     /// Euros per month, like `25` or `25,50`; `off` removes the budget.
     amount: Option<String>,
 
-    /// What to do at 100 %: only tell (`notify`) or also put the
+    /// What to do at 100 %, either only tell (`notify`) or also put the
     /// applications to sleep (`sleep`).
     #[arg(long, value_parser = ["notify", "sleep"])]
     action: Option<String>,
@@ -3270,15 +3280,15 @@ struct NewArgs {
     #[arg(long)]
     image: Option<String>,
 
-    /// A component from the catalogue: a database, a bucket or Claude Code.
+    /// A component from the catalogue (a database, a bucket or Claude Code).
     /// `fundaia templates` lists the ones this account may add.
     #[arg(long)]
     template: Option<String>,
 
     /// Build from code you upload, with no repository anywhere.
     ///
-    /// The service is created empty and waits: `fundaia up` from the
-    /// project's directory sends the code and deploys it.
+    /// The service is created empty and waits until `fundaia up`, run from the
+    /// project's directory, sends the code and deploys it.
     #[arg(long)]
     upload: bool,
 
@@ -3291,31 +3301,31 @@ struct NewArgs {
 
     /// Create it without starting it.
     ///
-    /// Creating a service deploys it — that is what adding one asks for.
+    /// Creating a service deploys it, because that is what adding one asks for.
     /// This is for the service that cannot start until somebody types a
-    /// variable it has no way to guess, where deploying on sight buys a
-    /// failed build instead of an empty node.
+    /// variable it has no way to guess, where deploying on sight buys a failed
+    /// build instead of an empty node.
     #[arg(long = "no-deploy")]
     no_deploy: bool,
 
-    /// For `--template claude-code`: the token `claude setup-token` prints.
+    /// For `--template claude-code`, the token `claude setup-token` prints.
     ///
     /// The component spends the subscription behind it, and cannot be
     /// created without one. Left out, it is asked for at the keyboard
     /// (with the echo off; a pipe or --json gets an error naming this
-    /// flag) — except by whoever administers the instance, whose
+    /// flag), except by whoever administers the instance, whose
     /// components run on the server's own token and who is never asked.
     /// `fundaia agent` changes it later.
     #[arg(long = "setup-token")]
     setup_token: Option<String>,
 
-    /// For `--template claude-code`: which model. `fundaia templates`
-    /// lists them; default claude-sonnet-5.
+    /// For `--template claude-code`, which model. `fundaia templates` lists
+    /// them; default claude-sonnet-5.
     #[arg(long)]
     model: Option<String>,
 
-    /// For `--template claude-code`: how hard it thinks — low, medium,
-    /// high, xhigh or max. Default high.
+    /// For `--template claude-code`, how hard it thinks (low, medium, high,
+    /// xhigh or max). Default high.
     #[arg(long)]
     effort: Option<String>,
 }
@@ -3337,50 +3347,50 @@ struct ImportArgs {
     #[arg(long)]
     deploy: bool,
 
-    /// For a docker-compose: add its services to this project, in `--env`,
+    /// For a docker-compose, add its services to this project, in `--env`,
     /// instead of making a new one.
     #[arg(long)]
     project: Option<String>,
 
-    /// For a docker-compose: the GitHub repository (`owner/name`) its
-    /// `build:` services are built from, each from its build context.
-    /// Without it they are skipped and said.
+    /// For a docker-compose, the GitHub repository (`owner/name`) its `build:`
+    /// services are built from, each from its build context. Without it they
+    /// are skipped and said.
     #[arg(long)]
     repo: Option<String>,
 
-    /// For a docker-compose: the repository's branch. Default main.
+    /// For a docker-compose, the repository's branch. Default main.
     #[arg(long)]
     branch: Option<String>,
 }
 
 #[derive(Subcommand)]
 enum TemplatesCommand {
-    /// Una plantilla con detalle: los servicios que crea con su imagen y
-    /// versión, sus volúmenes, las variables que genera (nunca sus valores),
+    /// Una plantilla con detalle, es decir, los servicios que crea con su imagen
+    /// y versión, sus volúmenes, las variables que genera (nunca sus valores),
     /// la memoria, lo que costaría y su página pública.
     Show {
-        /// Su clave: wordpress, ghost, postgres-16… (`fundaia templates`,
-        /// `fundaia stack list`).
+        /// Su clave, como wordpress, ghost, postgres-16… (las dan
+        /// `fundaia templates` y `fundaia stack list`).
         key: String,
     },
 }
 
 #[derive(Args)]
 struct DeployLinkArgs {
-    /// Una pila o un componente del catálogo: wordpress, ghost, postgres-16…
+    /// Una pila o un componente del catálogo, como wordpress, ghost, postgres-16…
     #[arg(long, conflicts_with = "repo", required_unless_present = "repo")]
     stack: Option<String>,
 
-    /// Un repositorio de GitHub: propietario/nombre.
+    /// Un repositorio de GitHub, como propietario/nombre.
     #[arg(long)]
     repo: Option<String>,
 
-    /// Con --repo: la rama que se despliega. La principal del repositorio si
+    /// Con --repo, la rama que se despliega. La principal del repositorio si
     /// no se dice.
     #[arg(long, conflicts_with = "stack")]
     branch: Option<String>,
 
-    /// Con --repo: la carpeta que se construye, para un monorepo (apps/web).
+    /// Con --repo, la carpeta que se construye, para un monorepo (apps/web).
     #[arg(long, conflicts_with = "stack")]
     root: Option<String>,
 
@@ -3389,8 +3399,8 @@ struct DeployLinkArgs {
     #[arg(long)]
     name: Option<String>,
 
-    /// El botón: oscuro (para páginas claras), claro, o auto, que sigue el tema
-    /// de quien lee y solo existe en HTML.
+    /// El tema del botón, oscuro (para páginas claras), claro, o auto, que sigue
+    /// el tema de quien lee y solo existe en HTML.
     #[arg(long, default_value = "oscuro", value_parser = ["oscuro", "claro", "auto"])]
     theme: String,
 
@@ -3404,8 +3414,8 @@ enum StackCommand {
     /// Every stack on offer, with its services and the memory it asks for.
     List,
 
-    /// Put a stack in a project that exists, in `--env`: its services, their
-    /// generated passwords, the references between them, volumes and a
+    /// Put a stack in a project that exists, in `--env`, with its services,
+    /// their generated passwords, the references between them, volumes and a
     /// hostname for the one it publishes. A name already taken gets a suffix.
     Add {
         project: String,
@@ -3449,12 +3459,12 @@ struct LogsArgs {
     #[arg(long, short = 'n', default_value_t = 200)]
     tail: usize,
 
-    /// Only one stream: build, deploy, runtime or system.
+    /// Only one stream (build, deploy, runtime or system).
     #[arg(long)]
     stream: Option<String>,
 
-    /// Only one step of the deployment: queue, checkout, build, start,
-    /// health or live — the same six the pipeline draws.
+    /// Only one step of the deployment (queue, checkout, build, start, health
+    /// or live), the same six the pipeline draws.
     #[arg(long)]
     step: Option<String>,
 
@@ -3481,7 +3491,7 @@ struct RequestsArgs {
     #[arg(long, value_parser = ["2xx", "3xx", "4xx", "5xx"])]
     status: Option<String>,
 
-    /// Only one HTTP method: GET, POST…
+    /// Only one HTTP method, such as GET or POST.
     #[arg(long)]
     method: Option<String>,
 
@@ -3503,8 +3513,8 @@ struct AllowArgs {
     project: String,
     service: String,
 
-    /// IPv4 or IPv6 addresses or networks: 203.0.113.7, 198.51.100.0/24,
-    /// 2001:db8::/32.
+    /// IPv4 or IPv6 addresses or networks, such as 203.0.113.7, 198.51.100.0/24
+    /// or 2001:db8::/32.
     #[arg(required_unless_present_any = ["clear", "list"], conflicts_with_all = ["clear", "list"])]
     entries: Vec<String>,
 
@@ -3512,7 +3522,7 @@ struct AllowArgs {
     #[arg(long, conflicts_with_all = ["clear", "list"])]
     add: bool,
 
-    /// Remove the list: anybody reaches the service again.
+    /// Remove the list, so anybody reaches the service again.
     #[arg(long, conflicts_with = "list")]
     clear: bool,
 
@@ -3575,10 +3585,10 @@ struct AutofixArgs {
 
 #[derive(Subcommand)]
 enum TasksCommand {
-    /// Every task of a service: when it runs, when it goes next, how it last went.
+    /// Every task of a service, with when it runs, when it goes next and how it last went.
     List { project: String, service: String },
 
-    /// Schedule a command: `fundaia tasks add tienda api limpiar "0 3 * * *" -- node cleanup.js`.
+    /// Schedule a command, for example `fundaia tasks add tienda api limpiar "0 3 * * *" -- node cleanup.js`.
     ///
     /// Five-field cron in UTC. It runs with `sh -c` in the running container,
     /// fifteen minutes at most; a sleeping service is woken for it.
@@ -3592,7 +3602,7 @@ enum TasksCommand {
         #[arg(last = true, required = true)]
         command: Vec<String>,
 
-        /// Create it paused: nothing runs until `tasks edit --resume`.
+        /// Create it paused, so nothing runs until `tasks edit --resume`.
         #[arg(long)]
         paused: bool,
     },
@@ -3655,7 +3665,7 @@ enum FilesCommand {
         path: Option<String>,
     },
 
-    /// Print a text file: its first 256 KB, with the service's secrets masked.
+    /// Print the first 256 KB of a text file, with the service's secrets masked.
     Cat {
         project: String,
         service: String,
@@ -3724,8 +3734,8 @@ enum AccessCommand {
         /// The owner's address. Omit to reuse one this space has already used.
         ///
         /// GitHub publishes an address for almost no account, so this is usually
-        /// the one thing that has to be typed: the platform can find out whose
-        /// repository it is and never how to reach them.
+        /// the one thing that has to be typed, because the platform can find out
+        /// whose repository it is and never how to reach them.
         #[arg(long)]
         email: Option<String>,
     },
@@ -3737,12 +3747,12 @@ enum BackupCommand {
     ///
     /// Cada copia con su origen, su método (volcado de PostgreSQL o copia del
     /// volumen), cuánto tardó y, con remoto, en qué estado está cada una de sus
-    /// dos réplicas en Drive: la cifrada y la sin cifrar. Mientras una corre,
+    /// dos réplicas en Drive, la cifrada y la sin cifrar. Mientras una corre,
     /// también su fase.
     List { project: String, service: String },
 
-    /// Una copia, por su id: método, duración, si está cifrada en el servidor,
-    /// cómo se puede restaurar y la ruta de cada réplica en Drive.
+    /// Una copia, por su id, con su método, su duración, si está cifrada en el
+    /// servidor, cómo se puede restaurar y la ruta de cada réplica en Drive.
     Show {
         /// El id que da `backups list`.
         backup_id: String,
@@ -3751,7 +3761,7 @@ enum BackupCommand {
     /// Take one now. Waits for it.
     New { project: String, service: String },
 
-    /// Which schedules run: daily, weekly, monthly. With none, it stops copying.
+    /// Which schedules run (daily, weekly, monthly). With none, it stops copying.
     Schedule {
         project: String,
         service: String,
@@ -3764,7 +3774,7 @@ enum BackupCommand {
     /// Restaura una copia y espera, enseñando cada fase.
     ///
     /// Encima de lo que hay, antes guarda una copia de cómo está. Un volcado de
-    /// PostgreSQL se restaura sin cortar el servicio: las consultas esperan unos
+    /// PostgreSQL se restaura sin cortar el servicio, porque las consultas esperan unos
     /// segundos en el pooler mientras cambia de instancia, y durante 24 h se
     /// puede volver atrás con `backups rollback`. Una copia del volumen detiene
     /// el servicio mientras se sobrescribe, y antes de empezar dice cuántos
@@ -3794,8 +3804,8 @@ enum BackupCommand {
         protected: ProtectedEnvFlag,
     },
 
-    /// Las copias de la plataforma en Drive: las bases de cada versión y la
-    /// sincronización nocturna, con la última, cuántas hay y cuánto ocupan.
+    /// Las copias de la plataforma en Drive (las bases de cada versión y la
+    /// sincronización nocturna), con la última, cuántas hay y cuánto ocupan.
     /// Solo para quien administra la instancia.
     Platform,
 
@@ -3808,7 +3818,7 @@ enum BackupCommand {
     /// Delete one now.
     Remove { backup_id: String },
 
-    /// Download one: the volume as a .tar.gz, streamed to a file.
+    /// Download one, the volume as a .tar.gz streamed to a file.
     ///
     /// The file is named as the server suggests (volume, day and id) unless
     /// `-o` says otherwise, and is written beside it until the download ends.
@@ -3825,7 +3835,7 @@ enum BackupCommand {
         force: bool,
     },
 
-    /// Every volume of a project with its latest copy: what to download to take it away.
+    /// Every volume of a project with its latest copy, which is what to download to take it away.
     Export { project: String },
 
     /// Take a copy of every volume of a project that has none yet, and wait for them.
@@ -3856,7 +3866,8 @@ enum DatabaseCommand {
     ///
     /// Como mucho una menor (misma mayor, imagen nueva) y una mayor (la última).
     /// Avisa si la copia de los datos no cabe en el disco del servidor. Una base
-    /// sin pooler delante no se actualiza: lo dice y da el comando que lo pone.
+    /// sin pooler delante no se actualiza. En ese caso lo dice y da el comando
+    /// que lo pone.
     Updates {
         project: String,
         service: String,
@@ -3892,8 +3903,8 @@ enum DatabaseCommand {
         protected: ProtectedFlag,
     },
 
-    /// Una actualización, por el id que dan `upgrade` y `updates`: sus fases y
-    /// hasta cuándo se puede volver atrás.
+    /// Una actualización, por el id que dan `upgrade` y `updates`, con sus fases
+    /// y hasta cuándo se puede volver atrás.
     Show { upgrade_id: String },
 
     /// Vuelve a la mayor anterior, dentro de los 7 días siguientes a la
@@ -3912,12 +3923,12 @@ struct DatabaseUpgradeArgs {
     project: String,
     service: String,
 
-    /// La menor: misma mayor, imagen nueva. Las consultas esperan unos segundos
+    /// La menor, con la misma mayor y una imagen nueva. Las consultas esperan unos segundos
     /// en el pooler.
     #[arg(long, conflicts_with_all = ["major", "to"])]
     minor: bool,
 
-    /// La mayor nueva: la arranca al lado, copia los datos mientras la base sigue
+    /// La mayor nueva, que arranca al lado, copia los datos mientras la base sigue
     /// funcionando y cambia con las consultas en pausa. Las conexiones de
     /// sesión (`DIRECT_DATABASE_URL`) sí se cortan en el cambio.
     #[arg(long)]
@@ -3939,19 +3950,19 @@ struct DatabaseUpgradeArgs {
 enum AccountCommand {
     /// What deleting your account would do, and where to do it.
     ///
-    /// It deletes nothing: an account is only deleted from the browser, with a
-    /// fresh passkey or code and its login typed back, never with a token. This
-    /// says whether it can be (an instance owner cannot; the only admin of a
-    /// shared space must name another first), which spaces close with it and
-    /// which ones you leave.
+    /// It deletes nothing, because an account is only deleted from the browser,
+    /// with a fresh passkey or code and its login typed back, never with a
+    /// token. This says whether it can be (an instance owner cannot; the only
+    /// admin of a shared space must name another first), which spaces close
+    /// with it and which ones you leave.
     Delete,
 
-    /// Where the platform's notices reach you: alerts, the weekly digest and
-    /// the warnings before a space closes.
+    /// Where the platform's notices reach you (alerts, the weekly digest and
+    /// the warnings before a space closes).
     ///
-    /// With no subcommand it says which address they go to: your account's
-    /// email, which comes from GitHub, unless you set another one here. How you
-    /// sign in does not change.
+    /// With no subcommand it says which address they go to. That is your
+    /// account's email, which comes from GitHub, unless you set another one
+    /// here. How you sign in does not change.
     Notices {
         #[command(subcommand)]
         command: Option<NoticesCommand>,
@@ -3964,7 +3975,7 @@ enum GithubCommand {
     ///
     /// Without it the platform cannot clone your repositories. When it is
     /// missing, this prints the page that installs it. A missing App is an
-    /// answer, not a failure: the exit code is 0.
+    /// answer, not a failure, so the exit code is 0.
     Status,
 }
 
@@ -3984,7 +3995,7 @@ enum NoticesCommand {
 enum SessionCommand {
     /// Sign one out, by the id `fundaia sessions` printed.
     ///
-    /// The id is the session token's digest rather than the token: holding it
+    /// The id is the session token's digest rather than the token. Holding it
     /// opens nothing, which is what makes it safe to print in a table.
     Revoke { session_id: String },
 }
@@ -3999,13 +4010,13 @@ enum DomainCommand {
     /// Add one. With no host, generates one under the platform's domain.
     Add(DomainAddArgs),
 
-    /// Check a custom domain now: its DNS record and its certificate.
+    /// Check a custom domain's DNS record and certificate now.
     Verify {
         domain_id: String,
     },
 
-    /// Crea en Cloudflare los registros de un dominio propio ya añadido: el TXT
-    /// que prueba que es tuyo y el CNAME que lo trae a Fundaia.
+    /// Crea en Cloudflare los registros de un dominio propio ya añadido, es decir,
+    /// el TXT que prueba que es tuyo y el CNAME que lo trae a Fundaia.
     ///
     /// Usa tu conexión que llegue a la zona (`fundaia dns connections`). Lo que
     /// ya está igual se deja. Si el nombre ya apunta a otro sitio, no lo toca
@@ -4047,11 +4058,11 @@ struct DomainAddArgs {
 #[derive(Subcommand)]
 enum DnsCommand {
     /// Los proveedores de DNS que esta instancia sabe manejar y cómo se
-    /// conectan: con tu cuenta (OAuth) o pegando un token de API.
+    /// conectan, con tu cuenta (OAuth) o pegando un token de API.
     Providers,
 
-    /// Dónde está el DNS de un nombre: si es Cloudflare, qué zona, cuál de tus
-    /// conexiones llega a ella y qué registros tiene hoy ese nombre.
+    /// Dónde está el DNS de un nombre, es decir, si es Cloudflare, qué zona, cuál
+    /// de tus conexiones llega a ella y qué registros tiene hoy ese nombre.
     Detect {
         /// El nombre completo, como app.midominio.com.
         host: String,
@@ -4064,13 +4075,13 @@ enum DnsCommand {
     ///
     /// Abre en el navegador la página de conexiones de la instancia, donde
     /// autorizas en Cloudflare (o pegas un token si la instancia no tiene
-    /// OAuth). Con `--token-stdin` no abre nada: lee un token de API de la
+    /// OAuth). Con `--token-stdin` no abre nada, sino que lee un token de API de la
     /// entrada estándar sin enseñarlo y lo guarda cifrado como conexión. El
     /// token necesita leer zonas y editar DNS (`fundaia dns providers` da la
     /// plantilla).
     Connect(DnsConnectArgs),
 
-    /// Desconecta una cuenta: si se conectó con OAuth, revoca el permiso en
+    /// Desconecta una cuenta y, si se conectó con OAuth, revoca el permiso en
     /// Cloudflare. Los registros que ya creó se quedan en tu zona.
     Disconnect {
         /// La conexión (dnc_…), como la da `fundaia dns connections`.
@@ -4085,7 +4096,7 @@ struct DnsConnectArgs {
     provider: String,
 
     /// Lee el token de API de la entrada estándar en vez de abrir el
-    /// navegador: `fundaia dns connect cloudflare --token-stdin < token.txt`.
+    /// navegador, por ejemplo con `fundaia dns connect cloudflare --token-stdin < token.txt`.
     /// En un terminal lo pide sin que se vea al escribir.
     #[arg(long)]
     token_stdin: bool,
@@ -4097,7 +4108,7 @@ struct AskArgs {
     #[arg(required_unless_present = "list")]
     question: Option<String>,
 
-    /// The project it is about: its id, slug or name.
+    /// The project it is about, by its id, slug or name.
     #[arg(long)]
     project: Option<String>,
 
@@ -4105,7 +4116,7 @@ struct AskArgs {
     #[arg(long, requires = "project")]
     service: Option<String>,
 
-    /// Carry on an earlier conversation: its id, as `ask --list` shows it.
+    /// Carry on an earlier conversation, by its id as `ask --list` shows it.
     #[arg(long, conflicts_with_all = ["project", "service"])]
     conversation: Option<String>,
 
@@ -4116,16 +4127,17 @@ struct AskArgs {
 
 #[derive(Args)]
 struct SearchArgs {
-    /// What to look for: a name, a slug, a host, a commit sha prefix, a
-    /// variable name, a word of a commit message.
+    /// What to look for, such as a name, a slug, a host, a commit sha prefix, a
+    /// variable name or a word of a commit message.
     query: String,
 
-    /// Only these kinds, repeated or comma separated: project, service,
-    /// environment, deployment, domain, variable, monitor, workflow-run, doc.
+    /// Only these kinds, repeated or comma separated, among project, service,
+    /// environment, deployment, domain, variable, monitor, workflow-run and
+    /// doc.
     #[arg(long, value_delimiter = ',')]
     kind: Vec<String>,
 
-    /// Results per kind: 5 by default, up to 20.
+    /// Results per kind, 5 by default and up to 20.
     #[arg(long, value_parser = clap::value_parser!(u32).range(1..=20))]
     limit: Option<u32>,
 }
@@ -4135,8 +4147,8 @@ struct RulesArgs {
     project: String,
     service: String,
 
-    /// An address to try against the saved rules: `https://tienda.com/blog/x`
-    /// or a path such as `/api/pedidos`.
+    /// An address to try against the saved rules, for example
+    /// `https://tienda.com/blog/x` or a path such as `/api/pedidos`.
     #[arg(long = "try", value_name = "URL")]
     trial: Option<String>,
 
@@ -4158,7 +4170,7 @@ enum RedirectCommand {
     Add {
         project: String,
         service: String,
-        /// One of the service's hostnames, or a path: `/old`, `/blog/*`.
+        /// One of the service's hostnames, or a path such as `/old` or `/blog/*`.
         from: String,
         /// A host for a host redirect; a path or an `https://` address, with
         /// `:splat` where the star's match goes, for a path one.
@@ -4210,8 +4222,9 @@ struct CorsArgs {
     project: String,
     service: String,
 
-    /// An origin that may call: `https://tienda.com`, `https://*.tienda.com`
-    /// for its subdomains, or `*`. Repeat it for several.
+    /// An origin that may call, such as `https://tienda.com`,
+    /// `https://*.tienda.com` for its subdomains, or `*`. Repeat it for
+    /// several.
     #[arg(
         long = "origin",
         required_unless_present = "off",
@@ -4240,7 +4253,7 @@ struct CorsArgs {
     #[arg(long, conflicts_with = "off")]
     max_age: Option<u32>,
 
-    /// Remove CORS: the answers carry whatever the service says.
+    /// Remove CORS, so the answers carry whatever the service says.
     #[arg(long)]
     off: bool,
 }
@@ -4323,7 +4336,7 @@ struct UpArgs {
     project: String,
     service: String,
 
-    /// Which directory to send. Default: the current one.
+    /// Which directory to send, the current one by default.
     #[arg(long, default_value = ".")]
     path: String,
 
@@ -4348,9 +4361,9 @@ struct DeployArgs {
     #[arg(long)]
     restart: bool,
 
-    /// Build again even when an identical image of the same commit was
-    /// already built: for a dependency that moved under the same lockfile.
-    /// Only for a service built from code.
+    /// Build again even when an identical image of the same commit was already
+    /// built, for a dependency that moved under the same lockfile. Only for a
+    /// service built from code.
     #[arg(long = "no-cache", conflicts_with = "restart")]
     no_cache: bool,
 
@@ -4414,11 +4427,11 @@ enum FreezeCommand {
     /// next window, every freeze of the project and what waits for it to end.
     Status { project: String },
 
-    /// Freeze from now: until a moment, a duration or until lifted.
+    /// Freeze from now until a moment, for a duration or until lifted.
     Now(FreezeNowArgs),
 
-    /// Freeze on a recurring window, in local time: `V 18:00 - L 08:00`,
-    /// `L-V 22:00-06:00`. Several separated by `;`.
+    /// Freeze on a recurring window, in local time, such as `V 18:00 - L 08:00`
+    /// or `L-V 22:00-06:00`. Several separated by `;`.
     Window(FreezeWindowArgs),
 
     /// End a freeze now, or remove a window, by the id `status` prints.
@@ -4429,11 +4442,11 @@ enum FreezeCommand {
 struct FreezeNowArgs {
     project: String,
 
-    /// Why, in a sentence: whoever tries to deploy reads it.
+    /// Why, in one sentence. Whoever tries to deploy reads it.
     #[arg(long)]
     reason: String,
 
-    /// When it ends: `2026-10-20 08:00` (local time), an ISO date with its
+    /// When it ends, as `2026-10-20 08:00` (local time), an ISO date with its
     /// zone, or a duration (`30m`, `4h`, `2d`). Until lifted, unless said.
     #[arg(long)]
     until: Option<String>,
@@ -4451,7 +4464,7 @@ struct FreezeNowArgs {
 struct FreezeWindowArgs {
     project: String,
 
-    /// The window: `V 18:00 - L 08:00`, `L-V 22:00-06:00`.
+    /// The window, such as `V 18:00 - L 08:00` or `L-V 22:00-06:00`.
     window: String,
 
     /// Why, in a sentence.
@@ -4476,7 +4489,7 @@ enum ScheduleCommand {
     /// What is scheduled on a service, when it runs next and how it last went.
     List { project: String, service: String },
 
-    /// Schedule `restart`, `deploy`, `sleep` or `wake`: once with `--at`, or
+    /// Schedule `restart`, `deploy`, `sleep` or `wake`, once with `--at` or
     /// repeating with `--cron` (five fields, UTC, at most every 15 minutes).
     Add(ScheduleAddArgs),
 
@@ -4496,12 +4509,12 @@ struct ScheduleAddArgs {
     #[arg(value_parser = ["restart", "deploy", "sleep", "wake"])]
     action: String,
 
-    /// Once: `2026-10-20 22:00` in local time, an ISO date with its zone, or a
-    /// duration from now (`2h`).
+    /// Once, at `2026-10-20 22:00` in local time, an ISO date with its zone, or
+    /// a duration from now (`2h`).
     #[arg(long, conflicts_with = "cron", required_unless_present = "cron")]
     at: Option<String>,
 
-    /// Repeating: a five-field cron expression in UTC.
+    /// Repeating, with a five-field cron expression in UTC.
     #[arg(long)]
     cron: Option<String>,
 
@@ -6849,7 +6862,7 @@ async fn run(cli: Cli, format: Format) -> Result<()> {
                     (None, None, Some(millis)) => commands::alerts::AlertKind::Latency(millis),
                     (None, None, None) => {
                         return Err(exit::Refused::invalid(
-                            "di qué vigilar: --logs, --error-rate o --latency",
+                            "di qué vigilar, con --logs, --error-rate o --latency",
                         )
                         .into())
                     }
@@ -7557,7 +7570,7 @@ fn connect(cli: &Cli) -> Result<ApiClient> {
 
     if cli.token.is_none() && !config::same_host(url, &profile.url) {
         return Err(exit::Refused::invalid(format!(
-            "--url points at {} but the profile \"{name}\" was saved for {}: pass --token (or FUNDAIA_TOKEN) as well, or log in to that instance as its own profile",
+            "--url points at {} but the profile \"{name}\" was saved for {}, so pass --token (or FUNDAIA_TOKEN) as well, or log in to that instance as its own profile",
             config::host_of(url),
             config::host_of(&profile.url)
         ))
@@ -7572,12 +7585,12 @@ fn connect(cli: &Cli) -> Result<ApiClient> {
 
 #[derive(Subcommand)]
 enum MonitorCommand {
-    /// The monitors of a project: state, what each checks, uptime over 24
-    /// hours and 30 days, and the last answer.
+    /// The monitors of a project, with each one's state, what it checks, its
+    /// uptime over 24 hours and 30 days, and its last answer.
     List { project: String },
 
-    /// One monitor: its last answer, its uptime over 24 hours, 7 and 30 days
-    /// and the response time of the last day.
+    /// One monitor, with its last answer, its uptime over 24 hours, 7 and 30
+    /// days and the response time of the last day.
     Show { project: String, monitor: String },
 
     /// Check a service's path, any public http(s) address with --url, or wait
@@ -7639,7 +7652,7 @@ struct MonitorAddArgs {
     #[arg(long)]
     internal: bool,
 
-    /// How often: 30s to 10m. 60s by default.
+    /// How often, from 30s to 10m. 60s by default.
     #[arg(long, value_parser = commands::monitors::parse_seconds)]
     every: Option<u32>,
 
@@ -7647,7 +7660,7 @@ struct MonitorAddArgs {
     #[arg(long, value_parser = commands::monitors::parse_seconds)]
     timeout: Option<u32>,
 
-    /// The status codes that count as up: 200, 2xx, 200-299 or 200,204.
+    /// The status codes that count as up, such as 200, 2xx, 200-299 or 200,204.
     /// 2xx,3xx by default.
     #[arg(long)]
     expect: Option<String>,
@@ -7668,7 +7681,7 @@ struct MonitorAddArgs {
     #[arg(long)]
     name: Option<String>,
 
-    /// Wait for pings instead of checking: for a cron job, a backup or a
+    /// Wait for pings instead of checking, for a cron job, a backup or a
     /// worker. Say when with --every (1m to 30d), --cron or --task.
     #[arg(long, conflicts_with_all = ["service", "url"])]
     heartbeat: bool,
@@ -7681,8 +7694,8 @@ struct MonitorAddArgs {
     #[arg(long, requires = "cron")]
     zone: Option<String>,
 
-    /// How late a ping may be before it is down, and how long a started run
-    /// may take: 1m to 7d. 10m by default.
+    /// How late a ping may be before it is down, and how long a started run may
+    /// take, from 1m to 7d. 10m by default.
     #[arg(long, value_parser = commands::monitors::parse_seconds)]
     grace: Option<u32>,
 
@@ -7752,18 +7765,18 @@ struct MonitorEditArgs {
     #[arg(long)]
     zone: Option<String>,
 
-    /// A heartbeat's new grace: 1m to 7d.
+    /// A heartbeat's new grace, from 1m to 7d.
     #[arg(long, value_parser = commands::monitors::parse_seconds)]
     grace: Option<u32>,
 }
 
 #[derive(Subcommand)]
 enum AlertCommand {
-    /// The alerts of a project: each one's service, its rule in words, whether
-    /// it is firing and when it last did.
+    /// The alerts of a project, with each one's service, its rule in words,
+    /// whether it is firing and when it last did.
     List { project: String },
 
-    /// Watch a service: --logs, --error-rate or --latency.
+    /// Watch a service with --logs, --error-rate or --latency.
     Add(AlertAddArgs),
 
     /// Change an alert. Changing what it measures calms it, without telling

@@ -33,7 +33,7 @@ pub async fn tables(
 
     if overview.relations.is_empty() {
         println!(
-            "`{}` está vacía: todavía no tiene {}.",
+            "`{}` está vacía. Todavía no tiene {}.",
             service.name,
             if documents {
                 "ninguna colección"
@@ -62,14 +62,15 @@ pub async fn tables(
                 theme::muted(),
             ),
             Cell::plain(if documents {
-                "—".to_owned()
+                String::new()
             } else {
                 relation.column_count.to_string()
             }),
-            Cell::plain(relation.estimated_rows.map_or_else(
-                || "—".to_owned(),
-                |rows| format!("~{}", rows.round() as u64),
-            )),
+            Cell::plain(
+                relation
+                    .estimated_rows
+                    .map_or_else(String::new, |rows| format!("~{}", rows.round() as u64)),
+            ),
         ]);
     }
 
@@ -120,7 +121,7 @@ pub async fn run(
         && confirmation != Some(service.slug.as_str())
     {
         return Err(Refused::invalid(format!(
-            "esto cambia los datos de `{}` y no se puede deshacer: pruébalo con --preview, y para ejecutarlo repite el nombre con --confirm {}",
+            "esto cambia los datos de `{}` y no se puede deshacer. Pruébalo con --preview, y para ejecutarlo repite el nombre con --confirm {}",
             service.name,
             service.slug,
         ))
@@ -181,12 +182,26 @@ fn print_query_footer(outcome: &QueryOutcome) {
     let mut line = format!("{count} {}", if count == 1 { "fila" } else { "filas" });
     if outcome.has_more {
         line.push_str(&format!(
-            " · hay más, se muestran las primeras {}",
+            "; hay más, se muestran las primeras {}",
             outcome.limit
         ));
     }
     println!("  {}", line.style(theme::muted()));
     print_truncations(outcome.cells_truncated, outcome.rows_dropped);
+}
+
+fn rehearsal_line(command: &str, touched: &str) -> String {
+    let touched = if touched.is_empty() {
+        String::new()
+    } else {
+        format!(" {}", touched.style(theme::muted()))
+    };
+    format!(
+        "  {} {}{touched}{}",
+        "ensayo".style(theme::warning()),
+        command.style(theme::strong()),
+        "; deshecho, nada ha cambiado".style(theme::muted()),
+    )
 }
 
 fn print_execution(outcome: &ExecutionOutcome) {
@@ -206,20 +221,14 @@ fn print_execution(outcome: &ExecutionOutcome) {
         );
     } else if outcome.rehearsal.as_deref() == Some("unavailable") {
         println!(
-            "  {} {}",
+            "  {}{}",
             "sin ensayo".style(theme::warning()),
-            "· esta base de datos no puede deshacer esta sentencia, así que no se ha ejecutado nada; comprueba qué tocaría con `fundaia data query` y ejecútala con --confirm"
+            ". Esta base de datos no puede deshacer esta sentencia, así que no se ha ejecutado nada; comprueba qué tocaría con `fundaia data query` y ejecútala con --confirm"
                 .style(theme::muted()),
         );
         return;
     } else {
-        println!(
-            "  {} {} {} {}",
-            "ensayo".style(theme::warning()),
-            command.style(theme::strong()),
-            touched.style(theme::muted()),
-            "· deshecho, nada ha cambiado".style(theme::muted()),
-        );
+        println!("{}", rehearsal_line(command, &touched));
     }
 
     print_rows(&outcome.columns, &outcome.rows);
@@ -242,7 +251,7 @@ fn print_truncations(cells: bool, rows: bool) {
 }
 
 fn refused(failure: &str) -> Refused {
-    Refused::invalid(format!("la base de datos lo rechazó: {failure}"))
+    Refused::invalid(format!("la base de datos lo rechazó ({failure})"))
 }
 
 fn refused_or_ok(failure: Option<&str>) -> Result<()> {
@@ -254,9 +263,9 @@ fn refused_or_ok(failure: Option<&str>) -> Result<()> {
 
 fn unreachable(service: &str, status: &DataStatus) -> Refused {
     let words = match status.reason.as_deref() {
-        Some("not-a-database") => "no es una base de datos que la plataforma sepa leer: solo los componentes PostgreSQL, MySQL, SQLite, MongoDB y ClickHouse del catálogo".to_owned(),
+        Some("not-a-database") => "no es una base de datos que la plataforma sepa leer, porque solo lee los componentes PostgreSQL, MySQL, SQLite, MongoDB y ClickHouse del catálogo".to_owned(),
         Some("never-deployed") => "todavía no se ha desplegado".to_owned(),
-        Some("asleep") => "está durmiendo, y este comando no la despierta a propósito: arráncala con `fundaia deploy`".to_owned(),
+        Some("asleep") => "está durmiendo, y este comando no la despierta a propósito. Arráncala con `fundaia deploy`".to_owned(),
         Some("stopped") => "no tiene el contenedor en marcha".to_owned(),
         Some("unconfigured") if status.missing_variables.is_empty() => {
             "no tiene en sus variables las credenciales que sembró su plantilla".to_owned()
@@ -268,4 +277,21 @@ fn unreachable(service: &str, status: &DataStatus) -> Refused {
         _ => "no se puede leer ahora mismo".to_owned(),
     };
     Refused::invalid(format!("`{service}` {words}"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn it_should_leave_no_space_before_the_semicolon_when_the_rows_are_unknown() {
+        let line = theme::silenced(|| rehearsal_line("UPDATE", ""));
+        assert_eq!(line, "  ensayo UPDATE; deshecho, nada ha cambiado");
+    }
+
+    #[test]
+    fn it_should_say_how_many_rows_a_rehearsal_touched() {
+        let line = theme::silenced(|| rehearsal_line("UPDATE", "3 filas"));
+        assert_eq!(line, "  ensayo UPDATE 3 filas; deshecho, nada ha cambiado");
+    }
 }

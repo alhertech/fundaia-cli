@@ -54,7 +54,7 @@ pub async fn run(client: &ApiClient, request: DeployRequest<'_>, format: Format)
         service.name.style(theme::strong()),
         deployment.number.style(theme::strong()),
         if deployment.no_cache {
-            " · sin caché".style(theme::muted()).to_string()
+            ", sin caché".style(theme::muted()).to_string()
         } else {
             String::new()
         },
@@ -65,7 +65,7 @@ pub async fn run(client: &ApiClient, request: DeployRequest<'_>, format: Format)
         println!(
             "  {}",
             format!(
-                "Sigue el progreso con: fundaia logs {} {}",
+                "Sigue el progreso con fundaia logs {} {}",
                 project.slug, service.slug
             )
             .style(theme::muted()),
@@ -192,7 +192,7 @@ pub async fn cancel(
 
     println!();
     println!(
-        "  {} Despliegue #{} de {} cancelado — lo que estaba sirviendo sigue en pie",
+        "  {} Despliegue #{} de {} cancelado, y lo que estaba sirviendo sigue en pie",
         theme::CHECK.style(theme::success()),
         detail.deployment.number.style(theme::strong()),
         service.name.style(theme::strong()),

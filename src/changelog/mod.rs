@@ -112,6 +112,24 @@ mod tests {
     }
 
     #[test]
+    fn it_should_read_the_date_out_of_a_heading_without_a_dash() {
+        assert_eq!(
+            parse("## v0.19.0 2026-12-12\n\nNo dash.\n")[0]
+                .date
+                .as_deref(),
+            Some("2026-12-12")
+        );
+    }
+
+    #[test]
+    fn it_should_read_the_version_out_of_a_heading_without_a_dash() {
+        assert_eq!(
+            parse("## v0.19.0 2026-12-12\n\nNo dash.\n")[0].version,
+            "0.19.0"
+        );
+    }
+
+    #[test]
     fn it_should_leave_the_unreleased_section_out() {
         assert!(!parse(SAMPLE)
             .iter()
@@ -189,6 +207,16 @@ mod tests {
     #[test]
     fn it_should_carry_its_own_changelog() {
         assert!(!releases().is_empty());
+    }
+
+    #[test]
+    fn it_should_read_a_date_for_every_release_it_carries() {
+        assert!(releases().iter().all(|release| release.date.is_some()));
+    }
+
+    #[test]
+    fn it_should_carry_no_guillemets_middle_dots_or_dashes() {
+        assert!(!CHANGELOG.contains(['«', '»', '·', '—', '–', '›']));
     }
 
     #[test]

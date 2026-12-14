@@ -41,7 +41,7 @@ pub fn print_file(file: &CommitFile) {
         "▸".style(theme::muted()),
         heading(file).style(theme::strong()),
         format!(
-            "{} {} · +{} −{}",
+            "{} {}, +{} −{}",
             status_word(&file.status),
             proportion(file.additions, file.deletions),
             file.additions,

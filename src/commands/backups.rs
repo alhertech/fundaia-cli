@@ -61,7 +61,7 @@ pub async fn download(
 
     if target.exists() && !force {
         return Err(Refused::invalid(format!(
-            "{} ya existe: elige otro nombre con -o o sustitúyelo con --force",
+            "{} ya existe. Elige otro nombre con -o o sustitúyelo con --force",
             target.display()
         ))
         .into());
@@ -133,7 +133,7 @@ fn print_export(project_name: &str, answer: &Answer<ExportPage>) {
     let volumes = &answer.body.volumes;
     if volumes.is_empty() {
         println!(
-            "`{}` no tiene volúmenes: su manifiesto (`fundaia export`) es todo lo que hay que llevarse.",
+            "`{}` no tiene volúmenes, así que su manifiesto (`fundaia export`) es todo lo que hay que llevarse.",
             sanitise::plain(project_name)
         );
         return;
@@ -154,8 +154,8 @@ fn print_export(project_name: &str, answer: &Answer<ExportPage>) {
                 table.push(vec![
                     Cell::styled(entry.volume_name.clone(), theme::strong()),
                     Cell::styled("ninguna", theme::warning()),
-                    Cell::styled("—", theme::muted()),
-                    Cell::styled("—", theme::muted()),
+                    Cell::styled("", theme::muted()),
+                    Cell::styled("", theme::muted()),
                 ]);
             }
         }
@@ -167,7 +167,7 @@ fn print_export(project_name: &str, answer: &Answer<ExportPage>) {
         println!(
             "  {}",
             format!(
-                "{missing} volumen(es) sin copia: `fundaia backups prepare {}` las hace.",
+                "{missing} volumen(es) sin copia. Hazlas con `fundaia backups prepare {}`.",
                 sanitise::plain(project_name)
             )
             .style(theme::warning())

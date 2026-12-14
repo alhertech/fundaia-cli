@@ -94,7 +94,7 @@ pub async fn show(
             theme::ARROW.style(theme::accent()),
             preview
                 .status
-                .map(|status| format!("{status} · "))
+                .map(|status| format!("{status}: "))
                 .unwrap_or_default()
                 .style(theme::strong()),
             sanitise::plain(&preview.summary),
@@ -441,7 +441,7 @@ pub fn error_page_change(
 
     if !["502", "503", "504"].contains(&written.as_str()) {
         return Err(exit::Refused::invalid(format!(
-            "`{}` no es una página: 502, 503, 504 o waiting",
+            "`{}` no es una página. Elige 502, 503, 504 o waiting",
             sanitise::plain(page)
         ))
         .into());
@@ -450,7 +450,7 @@ pub fn error_page_change(
         (_, true) => Ok(json!({ "errorPages": { written: null } })),
         (Some(html), false) => Ok(json!({ "errorPages": { written: html } })),
         (None, false) => Err(exit::Refused::invalid(
-            "di qué HTML: un fichero, - para leerlo de la entrada, o --default para volver a la página de la plataforma",
+            "di qué HTML, con un fichero, - para leerlo de la entrada, o --default para volver a la página de la plataforma",
         )
         .into()),
     }
@@ -496,7 +496,8 @@ fn print_cors(rules: &GatewayRulesPage) {
         None => println!(
             "  {} {}",
             "CORS".style(theme::strong()),
-            "apagado: las respuestas llevan el CORS que ponga el servicio".style(theme::muted())
+            "apagado, así que las respuestas llevan el CORS que ponga el servicio"
+                .style(theme::muted())
         ),
         Some(cors) => {
             println!(
@@ -507,7 +508,7 @@ fn print_cors(rules: &GatewayRulesPage) {
             println!(
                 "    {}",
                 format!(
-                    "métodos {} · cabeceras {} · {} · {} s",
+                    "métodos {}; cabeceras {}; {}; {} s",
                     cors.methods.join(", "),
                     if cors.headers.is_empty() {
                         "ninguna".to_owned()
@@ -551,7 +552,7 @@ fn print_routes(rules: &GatewayRulesPage) {
             match &route.broken {
                 None => Cell::styled("sirve", theme::success()),
                 Some(reason) => Cell::styled(
-                    format!("rota: {}", sanitise::plain(reason)),
+                    format!("rota ({})", sanitise::plain(reason)),
                     theme::danger(),
                 ),
             },
@@ -580,7 +581,7 @@ fn print_pages(rules: &GatewayRulesPage) {
     println!(
         "    espera  {}",
         match (&rules.waiting_page.enabled, &rules.waiting_page.html) {
-            (false, _) => "apagada: el navegador espera a que despierte".to_owned(),
+            (false, _) => "apagada, así que el navegador espera a que despierte".to_owned(),
             (true, None) => "la de la plataforma, se recarga sola".to_owned(),
             (true, Some(html)) => format!(
                 "propia, {} caracteres, se recarga sola",

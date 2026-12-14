@@ -5,15 +5,15 @@ GitHub repository, a container image, a catalogue component or an uploaded archi
 one builds an image, starts a container and publishes it at `<project>-<service>` under the
 platform's domain.
 
-This is the orientation. `fundaia schema --json` is the surface — every command, every argument,
-every exit code — and `fundaia <command> --help` explains one properly.
+This is the orientation. `fundaia schema --json` is the surface (every command, every argument,
+every exit code), and `fundaia <command> --help` explains one properly.
 
 ## The contract
 
 - **`--json` on anything, or `FUNDAIA_JSON=1` once.** One compact value on stdout, on one line.
   On a stream (`logs`, `watch`) one object per line as they arrive. A write confirms by its exit
   code and prints nothing.
-- **A failure is one object on stderr**, carrying the platform's own `code` — the same word an
+- **A failure is one object on stderr**, carrying the platform's own `code`, the same word an
   MCP tool error carries: `{ error: { code, message, exit, retryable, causes?, hint? } }`.
 - **The exit code says which kind of failure it was**, before anything is read. `3` is nothing by
   that name, `4` a refusal, `5` no token, `6` no reach, `7` a name taken, a deployment running or
@@ -24,7 +24,7 @@ every exit code — and `fundaia <command> --help` explains one properly.
 - **Commands that wait:** `deploy`, `database upgrade`, `database pooler`, `backups restore`, `backups rollback`, `workflows wait`
   and `security scan --wait` come back when the thing is over and exit non-zero (`11`) when a
   deployment, a database upgrade or a run failed.
-- **Nothing ever prompts.** Every destructive command takes `--confirm <name>` — the name of the
+- **Nothing ever prompts.** Every destructive command takes `--confirm <name>`: the name of the
   thing, not a `yes`, so that passing it means having read which thing is about to go. A
   protected environment asks the same of deploys and variables: `--confirm production`.
   Replacing issued invoices (`billing details set --replace`) takes `--yes`.
@@ -78,7 +78,7 @@ every exit code — and `fundaia <command> --help` explains one properly.
   (`{"find": "users", "filter": {…}}`); `fundaia data tables` says which engine answers. The
   database itself refuses any write from `fundaia data query`. `fundaia data run` commits one
   statement and writes it in the project's history; `--preview` runs it and undoes it, and the
-  count printed is exactly what the real run would touch — which is how a missing `WHERE` is
+  count printed is exactly what the real run would touch, which is how a missing `WHERE` is
   caught before it costs anything. Where the engine cannot undo it (MongoDB, ClickHouse, a MySQL
   schema change) the preview runs nothing and says so. Nobody needs SSH, `psql` or `mongosh` for one
   `UPDATE`.
@@ -100,7 +100,7 @@ every exit code — and `fundaia <command> --help` explains one properly.
 
 ## If you speak MCP, stop reading
 
-The same capabilities are tools on the instance itself — `https://<instance>/api/infra/mcp`,
+The same capabilities are tools on the instance itself: `https://<instance>/api/infra/mcp`,
 Streamable HTTP, the same `Authorization: Bearer fdi_…`, tool for tool with this binary. There is
 nothing to install and no argument shapes to learn. This command line is for a shell: a CI job, a
 `Containerfile`, an agent that has a terminal and no MCP client.
