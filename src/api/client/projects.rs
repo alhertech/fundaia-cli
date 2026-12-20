@@ -160,6 +160,11 @@ impl ApiClient {
         .await
     }
 
+    pub async fn deletion_preview(&self, project_id: &str) -> Result<Answer<DeletionPreview>> {
+        self.get_answer(&format!("/api/infra/projects/{project_id}/deletion"))
+            .await
+    }
+
     pub async fn delete_project(&self, project_id: &str, confirmation: &str) -> Result<Deletion> {
         self.delete_answered(&format!(
             "/api/infra/projects/{project_id}?confirm={}",

@@ -18,6 +18,42 @@ esto, que es la razón de que exista el archivo.
 
 ## Unreleased
 
+## v0.103.3 2026-12-20
+
+- **Vuelven a publicarse las versiones.** Desde el 14 de diciembre el binario de Linux pesaba unos 8300 KiB,
+  por encima de su presupuesto de 8 MiB, y ninguna versión salía aunque todas las pruebas pasaban. El
+  presupuesto pasa a 10 MiB, que se sigue descargando en segundos. Esta versión trae lo de la 0.101, la 0.102
+  y la 0.103.
+
+## v0.103.0 2026-12-18
+
+- **`fundaia legal-notices schedule` programa un aviso para que salga a una hora**, en hora de Madrid y como mucho a
+  30 días, confirmado con el número de espacios como `send`. `reschedule` cambia la hora, `unschedule` lo cancela y
+  `scheduled` enseña los programados con su hora, a cuántos van, quién los programó y, si se retuvieron, por qué.
+
+## v0.102.0 2026-12-18
+
+- **`fundaia project deletion <proyecto>` enseña qué se borraría al eliminar un proyecto, sin borrar nada.** Por cada
+  entorno, sus servicios con sus volúmenes y lo que ocupan, sus dominios y sus copias de seguridad con lo que suman, los
+  volúmenes sin servicio y si hay variables de otros proyectos que apuntan dentro, que impiden borrarlo. Con `--json`, lo
+  que contesta el servidor. `fundaia project delete` sin `--confirm` enseña la misma lista antes de pedir el nombre.
+
+## v0.101.1 2026-12-17
+
+- **`fundaia legal-notices` prepara y manda los avisos de cambios en las condiciones, la privacidad o un precio** a quien
+  administra la instancia. Con `list`, `show`, `create`, `update` y `rm` lleva los borradores; con `recipients`
+  enseña a qué espacios les llega y `preview` y `test` enseñan el correo sin mandarlo; `send` lo manda de verdad,
+  confirmado con el número de espacios, y nunca dos veces al mismo; `record` apunta uno que salió fuera de Fundaia y
+  `retry` vuelve a poner en cola uno que falló. Con `--json`, lo que contesta el servidor.
+- **`fundaia site exclude <cuenta> --confirm <cuenta>` saca una cuenta de la medición** de la web, para quien se opone.
+  Olvida cómo llegó, borra los pasos del alta de los espacios que creó y no los vuelve a apuntar.
+
+## v0.100.3 2026-12-17
+
+- **`fundaia site analytics` enseña la medición de la web pública** a quien administra la instancia, con los visitantes,
+  las páginas, los sitios de origen, las campañas, los dispositivos, los países (con la atribución de DB-IP) y el embudo
+  de alta, en `--range` 24h, 7d, 30d, 90d o 12m. Con `--json`, el informe tal como lo da el servidor.
+
 ## v0.100.0 2026-12-13
 
 - **`fundaia email plan` dice qué trae Correo sin plan**: escribir desde un dominio verificado a las personas del

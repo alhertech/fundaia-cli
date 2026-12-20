@@ -262,7 +262,7 @@ pub fn hint(exit: Exit) -> Option<&'static str> {
         Exit::Invalid => Some("Cambia la llamada, porque repetirla igual se rechaza igual."),
         Exit::Unauthorized => Some("Ejecuta `fundaia login` para volver a entrar."),
         Exit::Forbidden => {
-            Some("El token es válido pero no alcanza ese proyecto, así que pídelo a quien lo comparte.")
+            Some("Tu cuenta no tiene acceso a eso. El mensaje de arriba dice qué falta y a quién pedirlo.")
         }
         Exit::Conflict => Some(
             "Ya hay algo con ese nombre, hay un despliegue en curso o el entorno está congelado (--force).",

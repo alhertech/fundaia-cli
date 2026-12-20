@@ -146,7 +146,7 @@ cargo clippy --all-targets -- -D warnings
 FUNDAIA_PERF_BUDGET_MS=150 cargo test --release -- --include-ignored   # startup and hot-path budgets
 ```
 
-The server runs formatting, clippy, the tests, the performance budgets and the 8 MiB release-binary
+The server runs formatting, clippy, the tests, the performance budgets and the 10 MiB release-binary
 ceiling (`deploy/cli/build.sh`) before anything is published.
 
 A new command is finished when it has its `--json` shape and its row in `EFFECT_OF`

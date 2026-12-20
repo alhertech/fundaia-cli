@@ -3,7 +3,7 @@ use owo_colors::OwoColorize;
 
 use crate::api::client::ApiClient;
 use crate::api::models::{Capacity, ProjectNotes, SettingsPatch};
-use crate::commands::dns;
+use crate::commands::{deletion, dns};
 use crate::exit::Refused;
 use crate::output::Format;
 use crate::render::{sanitise, theme};
@@ -153,7 +153,7 @@ pub async fn expose(
     }
 
     println!(
-        "  {} {} vuelve a ser público",
+        "  {} {} es público",
         theme::CHECK.style(theme::success()),
         service.name.style(theme::strong()),
     );
@@ -273,6 +273,12 @@ pub async fn delete_project(
     let project = client.find_project(project_reference).await?;
 
     if confirmation != Some(project.name.as_str()) && confirmation != Some(project.slug.as_str()) {
+        if !format.is_json() {
+            if let Ok(answer) = client.deletion_preview(&project.id).await {
+                deletion::print(&answer.body);
+                println!();
+            }
+        }
         return Err(Refused::invalid(format!(
             "eliminar `{}` borra sus servicios, sus volúmenes con lo que tengan dentro y sus copias. Repite el nombre con --confirm {}",
             project.name,

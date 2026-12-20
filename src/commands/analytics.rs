@@ -186,7 +186,7 @@ fn print_project(name: &str, analytics: &ProjectAnalytics) {
     println!();
 }
 
-fn print_series(series: &[AnalyticsPoint]) {
+pub(crate) fn print_series(series: &[AnalyticsPoint]) {
     let visitors: Vec<u64> = series.iter().map(|point| point.visitors).collect();
     if visitors.iter().all(|value| *value == 0) {
         return;
@@ -199,7 +199,7 @@ fn print_series(series: &[AnalyticsPoint]) {
     );
 }
 
-fn print_entries(title: &str, entries: &[AnalyticsEntry], label: fn(&str) -> String) {
+pub(crate) fn print_entries(title: &str, entries: &[AnalyticsEntry], label: fn(&str) -> String) {
     if entries.is_empty() {
         return;
     }
@@ -223,18 +223,18 @@ fn print_entries(title: &str, entries: &[AnalyticsEntry], label: fn(&str) -> Str
     }
 }
 
-fn plain_label(value: &str) -> String {
+pub(crate) fn plain_label(value: &str) -> String {
     sanitise::plain(value)
 }
 
-fn country_label(value: &str) -> String {
+pub(crate) fn country_label(value: &str) -> String {
     match flag_of(value) {
         Some(flag) => format!("{flag} {value}"),
         None => sanitise::plain(value),
     }
 }
 
-fn device_label(value: &str) -> String {
+pub(crate) fn device_label(value: &str) -> String {
     match value {
         "desktop" => "Ordenador".to_owned(),
         "mobile" => "Móvil".to_owned(),

@@ -85,7 +85,7 @@ pub async fn set_variable(
     }
     println!(
         "  {}",
-        "El servicio se reinicia para recogerla. Dormido, la verá al despertar."
+        "Si el servicio está en marcha, se reinicia para recogerla. Dormido, la verá al despertar."
             .style(theme::muted()),
     );
 

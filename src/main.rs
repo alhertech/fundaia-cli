@@ -234,6 +234,13 @@ enum Command {
     /// systems and devices. Without a service, the whole project.
     Analytics(AnalyticsArgs),
 
+    /// This instance's own public website, measured on the server with no
+    /// cookies. Owner only.
+    Site {
+        #[command(subcommand)]
+        command: SiteCommand,
+    },
+
     /// Services in a project.
     Services { project: String },
 
@@ -847,6 +854,13 @@ enum Command {
     #[command(alias = "facturacion")]
     Billing(commands::invoicing::BillingArgs),
 
+    /// Los avisos de cambios en las condiciones, la privacidad o un precio que
+    /// reciben los espacios con plan, por correo y en su panel. Se preparan,
+    /// se miran los destinatarios, se prueban y se mandan confirmando cuántos.
+    /// Solo para quien administra la instancia.
+    #[command(alias = "avisos")]
+    LegalNotices(commands::legal_notices::LegalNoticesArgs),
+
     /// A project's monthly budget. Show it, set it in euros or take it away.
     ///
     /// Every member is emailed, the project's webhooks told and the history
@@ -937,7 +951,8 @@ enum Command {
 
     /// Run one command in a service's running container and print what it
     /// printed. `fundaia exec tienda api -- ls -la /app`. Secrets come back
-    /// masked; 60 seconds at most.
+    /// masked; 60 seconds at most. The project's history keeps the program's
+    /// name, never its arguments.
     Exec {
         project: String,
         service: String,
@@ -1816,7 +1831,18 @@ enum ProjectCommand {
         description: Option<String>,
     },
 
+    /// What deleting it would take, without deleting anything.
+    ///
+    /// Each environment's services with their volumes and the space they use,
+    /// their domains and their backups, the volumes no service holds, and
+    /// whether variables of other projects still point in, which stops the
+    /// deletion.
+    Deletion { project: String },
+
     /// Delete it, with everything under it. There is no archive.
+    ///
+    /// Without `--confirm` it lists what would go, as `project deletion` does,
+    /// and deletes nothing.
     Delete {
         project: String,
 
@@ -1970,6 +1996,33 @@ enum DrainsCommand {
 
     /// Stop shipping to it and forget its destination and secret.
     Rm { project: String, drain: String },
+}
+
+#[derive(Subcommand)]
+enum SiteCommand {
+    /// Visitors, pages, sources, campaigns, devices and countries of the
+    /// public website, and the sign-up funnel, which says how many new accounts
+    /// reached each step. With --json, the report as the server gives it.
+    Analytics(SiteAnalyticsArgs),
+
+    /// Take one account out of the measurement, for whoever objects to it. It
+    /// forgets how the account arrived, deletes the sign-up steps of the
+    /// workspaces it created and never records them again. Owner only.
+    Exclude {
+        /// The email of the account, or its id (usr_…).
+        account: String,
+
+        /// The same account, typed back.
+        #[arg(long)]
+        confirm: Option<String>,
+    },
+}
+
+#[derive(Args)]
+struct SiteAnalyticsArgs {
+    /// 24h, 7d, 30d, 90d or 12m.
+    #[arg(long, default_value = "7d", value_parser = commands::analytics::RANGES)]
+    range: String,
 }
 
 #[derive(Subcommand)]
@@ -4750,6 +4803,9 @@ async fn run(cli: Cli, format: Format) -> Result<()> {
                 )
                 .await
             }
+            ProjectCommand::Deletion { project } => {
+                commands::deletion::preview(&client, &project, format).await
+            }
             ProjectCommand::Delete { project, confirm } => {
                 commands::manage::delete_project(&client, &project, confirm.as_deref(), format)
                     .await
@@ -4896,6 +4952,12 @@ async fn run(cli: Cli, format: Format) -> Result<()> {
             service,
             range,
         }) => commands::analytics::run(&client, &project, service.as_deref(), &range, format).await,
+        Command::Site {
+            command: SiteCommand::Analytics(SiteAnalyticsArgs { range }),
+        } => commands::site::analytics(&client, &range, format).await,
+        Command::Site {
+            command: SiteCommand::Exclude { account, confirm },
+        } => commands::site::exclude(&client, &account, confirm.as_deref(), format).await,
         Command::Servers { command } => match command {
             ServersCommand::List => commands::servers::list(&client, format).await,
             ServersCommand::Show { server } => {
@@ -6300,6 +6362,7 @@ async fn run(cli: Cli, format: Format) -> Result<()> {
         Command::Plans(args) => commands::plans::run(&client, args, format).await,
 
         Command::Billing(args) => commands::invoicing::run(&client, args, format).await,
+        Command::LegalNotices(args) => commands::legal_notices::run(&client, args, format).await,
 
         Command::Budget(BudgetArgs {
             project,
@@ -8010,6 +8073,37 @@ mod tests {
     }
 
     #[test]
+    fn it_should_read_the_range_of_the_site_analytics() {
+        let cli = Cli::try_parse_from(["fundaia", "site", "analytics", "--range", "30d"]).unwrap();
+        assert!(matches!(
+            cli.command,
+            Command::Site { command: SiteCommand::Analytics(SiteAnalyticsArgs { range }) } if range == "30d"
+        ));
+    }
+
+    #[test]
+    fn it_should_read_the_account_and_its_confirmation_to_exclude_from_the_site_analytics() {
+        let cli = Cli::try_parse_from([
+            "fundaia",
+            "site",
+            "exclude",
+            "ana@example.com",
+            "--confirm",
+            "ana@example.com",
+        ])
+        .unwrap();
+        assert!(matches!(
+            cli.command,
+            Command::Site { command: SiteCommand::Exclude { account, confirm: Some(typed) } } if account == "ana@example.com" && typed == "ana@example.com"
+        ));
+    }
+
+    #[test]
+    fn it_should_refuse_a_range_the_site_analytics_do_not_know() {
+        assert!(Cli::try_parse_from(["fundaia", "site", "analytics", "--range", "1y"]).is_err());
+    }
+
+    #[test]
     fn it_should_read_the_analytics_of_a_whole_project() {
         let cli =
             Cli::try_parse_from(["fundaia", "analytics", "tienda", "--range", "30d"]).unwrap();
@@ -8299,6 +8393,15 @@ mod tests {
         assert!(matches!(
             cli.command,
             Command::Env { command: EnvCommand::Promote(arguments) } if arguments.services == ["api", "web"]
+        ));
+    }
+
+    #[test]
+    fn it_should_read_a_look_at_what_deleting_a_project_would_take() {
+        let cli = Cli::try_parse_from(["fundaia", "project", "deletion", "tienda"]).unwrap();
+        assert!(matches!(
+            cli.command,
+            Command::Project { command: ProjectCommand::Deletion { project } } if project == "tienda"
         ));
     }
 
