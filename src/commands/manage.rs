@@ -586,7 +586,7 @@ pub async fn project_notes(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::api::models::NotesAuthor;
+    use fundaia_contract::notes::NotesAuthor;
 
     #[test]
     fn it_should_say_who_last_edited_the_notes_and_when() {

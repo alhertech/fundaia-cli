@@ -670,7 +670,7 @@ mod tests {
         }
     }
 
-    use crate::api::models::{ComparedKey, ComparedSide, DifferentKey};
+    use fundaia_contract::variables::{ComparedKey, ComparedSide, DifferentKey};
 
     fn image(over: impl FnOnce(&mut PromotedImage)) -> PromotedImage {
         let mut image = PromotedImage {

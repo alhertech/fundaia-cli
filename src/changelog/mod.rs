@@ -1,5 +1,7 @@
 pub mod history;
 
+use fundaia_contract::changelog::release_heading;
+
 use crate::update::version::Version;
 
 const CHANGELOG: &str = include_str!("../../CHANGELOG.md");
@@ -19,10 +21,10 @@ pub fn parse(text: &str) -> Vec<Release> {
     let mut releases: Vec<Release> = Vec::new();
 
     for line in text.lines() {
-        match heading(line) {
-            Some((version, date)) => releases.push(Release {
-                version,
-                date,
+        match release_heading(line) {
+            Some(heading) => releases.push(Release {
+                version: heading.version.to_owned(),
+                date: heading.date.map(str::to_owned),
                 body: String::new(),
             }),
             None => {
@@ -39,26 +41,6 @@ pub fn parse(text: &str) -> Vec<Release> {
     }
 
     releases
-}
-
-fn heading(line: &str) -> Option<(String, Option<String>)> {
-    let rest = line.strip_prefix("## ")?.trim().strip_prefix('v')?;
-
-    let (number, tail) = match rest.find(char::is_whitespace) {
-        Some(at) => rest.split_at(at),
-        None => (rest, ""),
-    };
-
-    Version::parse(number)?;
-
-    let date = tail
-        .trim_start_matches(|c: char| c.is_whitespace() || c == '—' || c == '-' || c == '·')
-        .trim();
-
-    Some((
-        number.to_string(),
-        (!date.is_empty()).then(|| date.to_string()),
-    ))
 }
 
 pub fn only(releases: Vec<Release>, wanted: &str) -> Option<Release> {

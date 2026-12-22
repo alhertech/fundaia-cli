@@ -1175,7 +1175,7 @@ fn occupancy_cell(volume: &Volume) -> Cell {
 }
 
 fn format_megabytes(megabytes: u64) -> String {
-    if megabytes >= 1024 && megabytes % 1024 == 0 {
+    if megabytes >= 1024 && megabytes.is_multiple_of(1024) {
         format!("{} GB", megabytes / 1024)
     } else {
         format!("{megabytes} MB")

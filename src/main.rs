@@ -5,6 +5,7 @@ mod config;
 mod exit;
 mod output;
 mod render;
+mod tls;
 mod update;
 
 use anyhow::{Context, Result};
@@ -4613,7 +4614,7 @@ struct AutoPromoteArgs {
 }
 
 fn main() {
-    let _ = rustls::crypto::ring::default_provider().install_default();
+    let _ = tls::provider().install_default();
     let cli = Cli::parse();
     let format = output::chosen(cli.json);
 

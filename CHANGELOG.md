@@ -18,6 +18,13 @@ esto, que es la razón de que exista el archivo.
 
 ## Unreleased
 
+## v0.104.0 2026-12-18
+
+- **La conexión con Fundaia aguanta a un ordenador cuántico.** `fundaia` acuerda la clave con X25519 y ML-KEM-768 a la
+  vez, el estándar del NIST, así que lo que alguien grabe hoy no se podrá descifrar mañana. Con un servidor que no lo
+  conozca sigue usando X25519.
+- El binario de Linux x86_64 pesa unos 800 KB menos.
+
 ## v0.103.3 2026-12-20
 
 - **Vuelven a publicarse las versiones.** Desde el 14 de diciembre el binario de Linux pesaba unos 8300 KiB,

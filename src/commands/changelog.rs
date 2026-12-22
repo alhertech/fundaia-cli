@@ -233,7 +233,7 @@ pub fn platform_markdown(release: &PlatformRelease) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::api::models::{PlatformEntry, PlatformSection};
+    use fundaia_contract::changelog::{PlatformEntry, PlatformSection};
 
     fn query() -> Query {
         Query {

@@ -1,3 +1,5 @@
+use fundaia_contract::failure;
+
 use crate::api::client::ApiError;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -30,14 +32,14 @@ impl Exit {
     pub fn name(self) -> &'static str {
         match self {
             Exit::Ok => "ok",
-            Exit::Internal => "internal_error",
-            Exit::NotFound => "not_found",
-            Exit::Invalid => "validation_failed",
-            Exit::Unauthorized => "unauthorized",
-            Exit::Forbidden => "forbidden",
-            Exit::Conflict => "conflict",
-            Exit::RateLimited => "rate_limited",
-            Exit::Upstream => "external_service_failed",
+            Exit::Internal => failure::INTERNAL_ERROR,
+            Exit::NotFound => failure::NOT_FOUND,
+            Exit::Invalid => failure::VALIDATION_FAILED,
+            Exit::Unauthorized => failure::UNAUTHORIZED,
+            Exit::Forbidden => failure::FORBIDDEN,
+            Exit::Conflict => failure::CONFLICT,
+            Exit::RateLimited => failure::RATE_LIMITED,
+            Exit::Upstream => failure::EXTERNAL_SERVICE_FAILED,
             Exit::Unreachable => "unreachable",
             Exit::DeploymentFailed => "deployment_failed",
         }
@@ -190,13 +192,13 @@ pub fn classify(error: &anyhow::Error) -> Exit {
 
     if let Some(api) = error.downcast_ref::<ApiError>() {
         return match api.code.as_str() {
-            "not_found" => Exit::NotFound,
-            "validation_failed" => Exit::Invalid,
-            "unauthorized" => Exit::Unauthorized,
-            "forbidden" | "second_factor_required" => Exit::Forbidden,
-            "conflict" | "deploy_frozen" | NO_DNS_CONNECTION => Exit::Conflict,
-            "rate_limited" => Exit::RateLimited,
-            "external_service_failed" => Exit::Upstream,
+            failure::NOT_FOUND => Exit::NotFound,
+            failure::VALIDATION_FAILED => Exit::Invalid,
+            failure::UNAUTHORIZED => Exit::Unauthorized,
+            failure::FORBIDDEN | failure::SECOND_FACTOR_REQUIRED => Exit::Forbidden,
+            failure::CONFLICT | "deploy_frozen" | NO_DNS_CONNECTION => Exit::Conflict,
+            failure::RATE_LIMITED => Exit::RateLimited,
+            failure::EXTERNAL_SERVICE_FAILED => Exit::Upstream,
             _ => Exit::Internal,
         };
     }
@@ -235,7 +237,7 @@ const SECOND_FACTOR_HINT: &str =
 pub fn hint_for(error: &anyhow::Error, exit: Exit) -> Option<&'static str> {
     let missing_factor = error
         .downcast_ref::<ApiError>()
-        .is_some_and(|api| api.code == "second_factor_required");
+        .is_some_and(|api| api.code == failure::SECOND_FACTOR_REQUIRED);
     if missing_factor {
         return Some(SECOND_FACTOR_HINT);
     }

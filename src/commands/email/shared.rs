@@ -239,7 +239,7 @@ pub fn status_style(status: &str) -> Style {
 }
 
 pub fn euros(cents: u64) -> String {
-    if cents % 100 == 0 {
+    if cents.is_multiple_of(100) {
         format!("{} €", cents / 100)
     } else {
         format!("{},{:02} €", cents / 100, cents % 100)

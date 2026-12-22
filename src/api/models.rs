@@ -10,6 +10,33 @@ pub mod site;
 
 use serde::{Deserialize, Serialize};
 
+pub use fundaia_contract::canvas::{Canvas, CanvasNode};
+pub use fundaia_contract::changelog::{PlatformChangelog, PlatformRelease};
+pub use fundaia_contract::costs::{BudgetStatus, CostForecast, CostWindow};
+pub use fundaia_contract::deployments::{FeedEnvironment, FeedProject, Pipeline, Stage};
+pub use fundaia_contract::edge::{
+    EdgeAccessPage, IpAllowlistState, MaintenanceState, ProtectionState, RateLimitState,
+};
+pub use fundaia_contract::forum::ForumVoteAnswer;
+pub use fundaia_contract::insights::{
+    ComparisonPage, DependenciesPage, DependencyLink, VariableAuditPage,
+};
+pub use fundaia_contract::logs::{LogLine, LogPage, LogSearchPage};
+pub use fundaia_contract::notes::{NotesPage, ProjectNotes};
+pub use fundaia_contract::notices::NotificationAddress;
+pub use fundaia_contract::projects::FavoritePage;
+pub use fundaia_contract::recipes::{EditedRecipe, Recipe};
+pub use fundaia_contract::team::{
+    BoardChoice, BoardSummary, CardGlimpse, CardService, ChatChannelGlimpse, ChatReaction,
+    ChatReadMark, TeamPerson,
+};
+pub use fundaia_contract::usage::{UsagePage, UsageSample};
+pub use fundaia_contract::variables::{
+    ImportedVariables, RevealedVariable, ServiceDifference, VariableDifference,
+};
+pub use fundaia_contract::volumes::{Volume, VolumesPage};
+pub use fundaia_contract::workflows::{WorkflowJobSummary, WorkflowLogLine};
+
 pub use backups::{Backup, BackupSchedules, BackupTaken, BackupsPage};
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -66,50 +93,6 @@ pub struct Edge {
     pub from: String,
     pub to: String,
     pub label: String,
-}
-
-#[derive(Debug, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct Canvas {
-    pub project_id: String,
-    pub environment_id: String,
-    pub nodes: Vec<CanvasNode>,
-    #[serde(default)]
-    pub edges: Vec<CanvasArrow>,
-    #[serde(default)]
-    pub bounds: Option<CanvasBounds>,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct CanvasNode {
-    pub service_id: String,
-    pub service_environment_id: String,
-    pub name: String,
-    pub slug: String,
-    pub kind: String,
-    pub state: String,
-    pub x: i64,
-    pub y: i64,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct CanvasArrow {
-    pub from: String,
-    pub to: String,
-    pub from_service_id: String,
-    pub to_service_id: String,
-    #[serde(default)]
-    pub keys: Vec<String>,
-}
-
-#[derive(Debug, Clone, Copy, Serialize, Deserialize)]
-pub struct CanvasBounds {
-    pub left: i64,
-    pub top: i64,
-    pub right: i64,
-    pub bottom: i64,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -284,32 +267,6 @@ pub struct DeploymentDetail {
     pub pipeline: Pipeline,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct Pipeline {
-    pub stages: Vec<Stage>,
-    #[serde(default)]
-    pub current_stage_id: Option<String>,
-    pub finished: bool,
-    pub succeeded: bool,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct Stage {
-    pub id: String,
-    pub label: String,
-    pub state: String,
-    #[serde(default)]
-    pub started_at: Option<String>,
-    #[serde(default)]
-    pub finished_at: Option<String>,
-    #[serde(default)]
-    pub failure_message: Option<String>,
-    #[serde(default)]
-    pub log_line_count: u32,
-}
-
 #[derive(Debug, Serialize, Deserialize)]
 pub struct VariablesPage {
     pub variables: Vec<Variable>,
@@ -335,11 +292,6 @@ impl Variable {
     pub fn is_sealed(&self) -> bool {
         self.sealed_at.is_some()
     }
-}
-
-#[derive(Debug, Serialize, Deserialize)]
-pub struct RevealedVariable {
-    pub value: String,
 }
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -448,20 +400,6 @@ pub struct DomainStep {
 
 fn enabled_by_default() -> bool {
     true
-}
-
-#[derive(Debug, Serialize, Deserialize)]
-pub struct UsagePage {
-    pub samples: Vec<UsageSample>,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct UsageSample {
-    pub at: String,
-    pub cpu_millicores: u32,
-    pub memory_bytes: u64,
-    pub memory_limit_bytes: u64,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
@@ -718,27 +656,6 @@ pub struct Approval {
     pub requested_at: String,
     #[serde(default, rename = "deploymentId")]
     pub deployment_id: Option<String>,
-}
-
-#[derive(Debug, Serialize, Deserialize)]
-pub struct LogPage {
-    pub lines: Vec<LogLine>,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct LogLine {
-    pub sequence: u64,
-    #[serde(default)]
-    pub at: Option<String>,
-    #[serde(default)]
-    pub stream: String,
-    #[serde(default)]
-    pub level: String,
-    pub message: String,
-    #[serde(default)]
-    pub stage: Option<String>,
-    #[serde(default, rename = "traceId")]
-    pub trace_id: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -1139,54 +1056,6 @@ pub struct DataCopyPlan {
     pub services: Vec<DataCopyStep>,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct ComparedSide {
-    pub kind: String,
-    #[serde(default)]
-    pub value: Option<String>,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct ComparedKey {
-    pub key: String,
-    pub kind: String,
-    #[serde(default)]
-    pub value: Option<String>,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct DifferentKey {
-    pub key: String,
-    pub from: ComparedSide,
-    pub to: ComparedSide,
-}
-
-#[derive(Debug, Clone, Default, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct VariableDifference {
-    #[serde(default)]
-    pub only_in_from: Vec<ComparedKey>,
-    #[serde(default)]
-    pub only_in_to: Vec<ComparedKey>,
-    #[serde(default)]
-    pub different: Vec<DifferentKey>,
-    #[serde(default)]
-    pub same: Vec<String>,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct ServiceDifference {
-    pub service_id: String,
-    pub name: String,
-    #[serde(default)]
-    pub from: Option<String>,
-    #[serde(default)]
-    pub to: Option<String>,
-    #[serde(flatten)]
-    pub difference: VariableDifference,
-}
-
 #[derive(Debug, Serialize, Deserialize)]
 pub struct EnvironmentComparison {
     pub from: Environment,
@@ -1333,17 +1202,6 @@ pub struct AccountDeletionPreview {
     pub confirmation: String,
     #[serde(default)]
     pub reassertion_needed: bool,
-}
-
-#[derive(Debug, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct NotificationAddress {
-    #[serde(default)]
-    pub address: Option<String>,
-    #[serde(default)]
-    pub account_email: Option<String>,
-    #[serde(default)]
-    pub effective: Option<String>,
 }
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -1582,52 +1440,8 @@ pub struct SettingsPatch {
 }
 
 #[derive(Debug, Serialize, Deserialize)]
-pub struct VolumesPage {
-    pub volumes: Vec<Volume>,
-}
-
-#[derive(Debug, Serialize, Deserialize)]
 pub struct VolumeAttached {
     pub volume: Volume,
-}
-
-#[derive(Debug, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct Volume {
-    pub id: String,
-    pub name: String,
-    pub mount_path: String,
-    #[serde(default)]
-    pub mounted: bool,
-    #[serde(default)]
-    pub size_limit_mb: u64,
-    #[serde(default)]
-    pub used_bytes: u64,
-    #[serde(default)]
-    pub measured_at: Option<String>,
-    #[serde(default)]
-    pub occupancy_percent: Option<u32>,
-    #[serde(default)]
-    pub created_at: Option<String>,
-}
-
-#[derive(Debug, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct Recipe {
-    pub builder: String,
-    pub source: String,
-    pub containerfile: String,
-    #[serde(default)]
-    pub exposed_port: Option<u32>,
-    #[serde(default)]
-    pub notes: Vec<String>,
-    #[serde(default)]
-    pub warnings: Vec<String>,
-}
-
-#[derive(Debug, Serialize, Deserialize)]
-pub struct EditedRecipe {
-    pub source: String,
 }
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -1639,12 +1453,6 @@ pub struct ProjectCreated {
 pub struct Disconnected {
     #[serde(default)]
     pub removed: Vec<String>,
-}
-
-#[derive(Debug, Serialize, Deserialize)]
-pub struct ImportedVariables {
-    #[serde(default)]
-    pub imported: u32,
 }
 
 #[derive(Debug, Serialize)]
@@ -1837,13 +1645,6 @@ pub struct WorkflowRun<Job = WorkflowJob> {
 }
 
 #[derive(Debug, Serialize, Deserialize)]
-pub struct WorkflowJobSummary {
-    pub key: String,
-    pub name: String,
-    pub status: String,
-}
-
-#[derive(Debug, Serialize, Deserialize)]
 pub struct WorkflowStep {
     pub name: String,
     pub status: String,
@@ -1880,15 +1681,6 @@ pub struct WorkflowRunsPage {
 #[derive(Debug, Serialize, Deserialize)]
 pub struct WorkflowRunPage {
     pub run: WorkflowRun,
-}
-
-#[derive(Debug, Serialize, Deserialize)]
-pub struct WorkflowLogLine {
-    pub sequence: u64,
-    pub at: String,
-    #[serde(default)]
-    pub step: Option<u64>,
-    pub message: String,
 }
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -2065,109 +1857,8 @@ pub struct HealthPage {
 }
 
 #[derive(Debug, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct ReferenceProblem {
-    pub kind: String,
-    pub key: String,
-    #[serde(default)]
-    pub scope: String,
-    #[serde(default)]
-    pub service: Option<String>,
-    #[serde(default)]
-    pub service_environment_id: Option<String>,
-    pub reference: String,
-    #[serde(default)]
-    pub suggestion: Option<String>,
-}
-
-#[derive(Debug, Deserialize)]
-pub struct VariableAuditPage {
-    #[serde(default)]
-    pub problems: Vec<ReferenceProblem>,
-}
-
-#[derive(Debug, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct LogMatch {
-    #[serde(flatten)]
-    pub line: LogLine,
-    #[serde(default)]
-    pub service: Option<String>,
-    #[serde(default)]
-    pub service_environment_id: Option<String>,
-    #[serde(default)]
-    pub deployment_number: Option<u32>,
-}
-
-#[derive(Debug, Deserialize)]
-pub struct LogSearchPage {
-    #[serde(default)]
-    pub lines: Vec<LogMatch>,
-}
-
-#[derive(Debug, Deserialize)]
-pub struct DependencyLink {
-    pub name: String,
-    #[serde(default)]
-    pub keys: Vec<String>,
-}
-
-#[derive(Debug, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct ServiceDependencies {
-    #[serde(default)]
-    pub uses: Vec<DependencyLink>,
-    #[serde(default)]
-    pub used_by: Vec<DependencyLink>,
-    #[serde(default)]
-    pub redeploy_after_change: Vec<String>,
-}
-
-#[derive(Debug, Deserialize)]
-pub struct DependenciesPage {
-    pub dependencies: ServiceDependencies,
-}
-
-#[derive(Debug, Deserialize)]
 pub struct ManifestPage {
     pub manifest: serde_json::Value,
-}
-
-#[derive(Debug, Deserialize)]
-pub struct DeploymentChange {
-    pub field: String,
-    #[serde(default)]
-    pub before: Option<String>,
-    #[serde(default)]
-    pub after: Option<String>,
-}
-
-#[derive(Debug, Default, Deserialize)]
-pub struct SecondsToLive {
-    #[serde(default)]
-    pub from: Option<i64>,
-    #[serde(default)]
-    pub to: Option<i64>,
-}
-
-#[derive(Debug, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct DeploymentComparison {
-    pub from: u32,
-    pub to: u32,
-    pub same_code: bool,
-    pub same_variables: bool,
-    pub same_config: bool,
-    #[serde(default)]
-    pub changes: Vec<DeploymentChange>,
-    #[serde(default)]
-    pub seconds_to_live: SecondsToLive,
-    pub summary: String,
-}
-
-#[derive(Debug, Deserialize)]
-pub struct ComparisonPage {
-    pub comparison: DeploymentComparison,
 }
 
 #[derive(Debug, Deserialize)]
@@ -2369,11 +2060,6 @@ pub struct WebhookTestPage {
 }
 
 #[derive(Debug, Serialize, Deserialize)]
-pub struct FavoritePage {
-    pub favorite: bool,
-}
-
-#[derive(Debug, Serialize, Deserialize)]
 pub struct ProjectPicture {
     pub url: String,
     pub source: String,
@@ -2393,60 +2079,12 @@ pub struct ProjectPicturePage {
 }
 
 #[derive(Debug, Serialize, Deserialize)]
-pub struct NotesAuthor {
-    pub id: String,
-    #[serde(default)]
-    pub name: Option<String>,
-}
-
-#[derive(Debug, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct ProjectNotes {
-    #[serde(default)]
-    pub body: String,
-    #[serde(default)]
-    pub updated_at: Option<String>,
-    #[serde(default)]
-    pub updated_by: Option<NotesAuthor>,
-}
-
-#[derive(Debug, Serialize, Deserialize)]
-pub struct NotesPage {
-    pub notes: ProjectNotes,
-}
-
-#[derive(Debug, Serialize, Deserialize)]
 pub struct PictureSearch {
     pub outcome: String,
     #[serde(default)]
     pub image: Option<ProjectPicture>,
     #[serde(default)]
     pub searched: Vec<String>,
-}
-
-#[derive(Debug, Serialize, Deserialize)]
-pub struct EdgeAccessPage {
-    pub maintenance: MaintenanceState,
-    pub protection: ProtectionState,
-    #[serde(default, rename = "ipAllowlist")]
-    pub ip_allowlist: Option<IpAllowlistState>,
-    #[serde(default, rename = "rateLimit")]
-    pub rate_limit: Option<RateLimitState>,
-}
-
-#[derive(Debug, Serialize, Deserialize)]
-pub struct IpAllowlistState {
-    pub enabled: bool,
-    #[serde(default)]
-    pub entries: Vec<String>,
-}
-
-#[derive(Debug, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct RateLimitState {
-    pub enabled: bool,
-    #[serde(default)]
-    pub per_minute: Option<u32>,
 }
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -2490,22 +2128,6 @@ pub struct InspectedRequest {
     pub web_socket: bool,
     #[serde(default)]
     pub blocked_by: Option<String>,
-}
-
-#[derive(Debug, Serialize, Deserialize)]
-pub struct MaintenanceState {
-    pub enabled: bool,
-    #[serde(default)]
-    pub since: Option<String>,
-    #[serde(default)]
-    pub message: Option<String>,
-}
-
-#[derive(Debug, Serialize, Deserialize)]
-pub struct ProtectionState {
-    pub enabled: bool,
-    #[serde(default)]
-    pub username: Option<String>,
 }
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -2903,29 +2525,12 @@ pub struct FeedAuthor {
 }
 
 #[derive(Debug, Serialize, Deserialize)]
-pub struct FeedProject {
-    pub id: String,
-    pub name: String,
-    pub slug: String,
-}
-
-#[derive(Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct FeedService {
     pub id: String,
     #[serde(default)]
     pub service_id: Option<String>,
     pub name: String,
-}
-
-#[derive(Debug, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct FeedEnvironment {
-    pub id: String,
-    pub name: String,
-    pub slug: String,
-    #[serde(default)]
-    pub is_default: bool,
 }
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -4129,21 +3734,6 @@ pub struct ForumReplyAnswer {
     pub thread: ForumThread,
 }
 
-#[derive(Debug, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct ForumVote {
-    pub post_id: String,
-    #[serde(default)]
-    pub kind: String,
-    pub voted: bool,
-    pub score: i64,
-}
-
-#[derive(Debug, Serialize, Deserialize)]
-pub struct ForumVoteAnswer {
-    pub vote: ForumVote,
-}
-
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AssistantConversation {
@@ -4279,37 +3869,6 @@ pub struct SearchPage {
     pub query: String,
     #[serde(default)]
     pub groups: Vec<SearchGroup>,
-}
-
-#[derive(Debug, Default, Serialize, Deserialize)]
-#[serde(default)]
-pub struct PlatformChangelog {
-    pub releases: Vec<PlatformRelease>,
-}
-
-#[derive(Debug, Default, Clone, Serialize, Deserialize)]
-#[serde(default)]
-pub struct PlatformRelease {
-    pub version: String,
-    pub date: Option<String>,
-    pub anchor: String,
-    pub headline: String,
-    pub sections: Vec<PlatformSection>,
-}
-
-#[derive(Debug, Default, Clone, Serialize, Deserialize)]
-#[serde(default)]
-pub struct PlatformSection {
-    pub title: Option<String>,
-    pub paragraphs: Vec<String>,
-    pub entries: Vec<PlatformEntry>,
-}
-
-#[derive(Debug, Default, Clone, Serialize, Deserialize)]
-#[serde(default)]
-pub struct PlatformEntry {
-    pub title: Option<String>,
-    pub text: String,
 }
 
 #[derive(Debug, Default, Clone, Serialize, Deserialize)]
@@ -4513,46 +4072,6 @@ pub struct LogDrainDelivery {
 #[derive(Debug, Serialize, Deserialize)]
 pub struct LogDrainTestPage {
     pub delivery: LogDrainDelivery,
-}
-
-#[derive(Debug, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct CostWindow {
-    pub from: String,
-    pub to: String,
-    #[serde(default)]
-    pub kind: String,
-}
-
-#[derive(Debug, Default, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase", default)]
-pub struct CostForecast {
-    pub spent_micros: i64,
-    pub projected_micros: i64,
-    pub remaining_micros: i64,
-    pub daily_rate_micros: i64,
-    pub observed_hours: i64,
-    pub hours_left: i64,
-    pub confidence: String,
-    pub note: Option<String>,
-    pub included_micros: i64,
-    pub beyond_plan_micros: i64,
-    pub projected_bill_micros: i64,
-    pub exhausts_included_at: Option<String>,
-}
-
-#[derive(Debug, Default, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase", default)]
-pub struct BudgetStatus {
-    pub budget_micros: i64,
-    pub action: String,
-    pub spent_micros: i64,
-    pub projected_micros: i64,
-    pub percent: i64,
-    pub projected_percent: i64,
-    pub reached: Option<i64>,
-    pub over_budget: bool,
-    pub projected_over: bool,
 }
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -4802,15 +4321,6 @@ pub struct WithheldVariable {
     pub reason: String,
 }
 
-#[derive(Debug, Clone, Default, Serialize, Deserialize)]
-#[serde(default, rename_all = "camelCase")]
-pub struct TeamPerson {
-    pub id: String,
-    pub display_name: String,
-    pub github_login: Option<String>,
-    pub avatar_url: Option<String>,
-}
-
 #[derive(Debug, Default, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct ChatChannel {
@@ -4826,22 +4336,6 @@ pub struct ChatChannel {
     pub unread: u32,
     pub mentions: u32,
     pub path: String,
-}
-
-#[derive(Debug, Default, Serialize, Deserialize)]
-#[serde(default)]
-pub struct ChatChannelGlimpse {
-    pub id: String,
-    pub name: String,
-}
-
-#[derive(Debug, Default, Serialize, Deserialize)]
-#[serde(default, rename_all = "camelCase")]
-pub struct ChatReaction {
-    pub emoji: String,
-    pub count: u32,
-    pub mine: bool,
-    pub user_ids: Vec<String>,
 }
 
 #[derive(Debug, Default, Serialize, Deserialize)]
@@ -4880,19 +4374,6 @@ pub struct ChatMessage {
     pub project_id: Option<String>,
     pub project_name: Option<String>,
     pub channel_name: Option<String>,
-}
-
-#[derive(Debug, Default, Serialize, Deserialize)]
-#[serde(default)]
-pub struct CardGlimpse {
-    pub id: String,
-    pub number: u64,
-    pub reference: String,
-    pub title: String,
-    pub column: String,
-    pub priority: String,
-    pub archived: bool,
-    pub path: String,
 }
 
 #[derive(Debug, Default, Serialize, Deserialize)]
@@ -4990,19 +4471,6 @@ pub struct ChatChannelAnswer {
 
 #[derive(Debug, Default, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
-pub struct ChatReadMark {
-    pub last_read_seq: u64,
-}
-
-#[derive(Debug, Default, Serialize, Deserialize)]
-#[serde(default)]
-pub struct CardService {
-    pub id: String,
-    pub name: String,
-}
-
-#[derive(Debug, Default, Serialize, Deserialize)]
-#[serde(default, rename_all = "camelCase")]
 pub struct BoardCard {
     pub id: String,
     pub number: u64,
@@ -5050,34 +4518,6 @@ pub struct BoardColumn {
     pub description: Option<String>,
     pub total: u32,
     pub cards: Vec<BoardCard>,
-}
-
-#[derive(Debug, Default, Serialize, Deserialize)]
-#[serde(default)]
-pub struct BoardAssigneeCount {
-    pub person: Option<TeamPerson>,
-    pub open: u32,
-}
-
-#[derive(Debug, Default, Serialize, Deserialize)]
-#[serde(default, rename_all = "camelCase")]
-pub struct BoardSummary {
-    pub open: u32,
-    pub overdue: u32,
-    pub due_soon: u32,
-    pub urgent: u32,
-    pub unassigned: u32,
-    pub done_this_week: u32,
-    pub closed_by_deployments: u32,
-    pub by_assignee: Vec<BoardAssigneeCount>,
-    pub labels: Vec<String>,
-}
-
-#[derive(Debug, Default, Serialize, Deserialize)]
-#[serde(default)]
-pub struct BoardChoice {
-    pub key: String,
-    pub name: String,
 }
 
 #[derive(Debug, Default, Serialize, Deserialize)]

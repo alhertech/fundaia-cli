@@ -759,13 +759,13 @@ pub fn duration_word(millis: u64) -> String {
     }
     let minutes = seconds / 60;
     if minutes < 60 {
-        return if seconds % 60 == 0 {
+        return if seconds.is_multiple_of(60) {
             format!("{minutes} min")
         } else {
             format!("{minutes} min {} s", seconds % 60)
         };
     }
-    if minutes % 60 == 0 {
+    if minutes.is_multiple_of(60) {
         format!("{} h", minutes / 60)
     } else {
         format!("{} h {} min", minutes / 60, minutes % 60)
@@ -795,7 +795,7 @@ fn last_ping(monitor: &Monitor) -> String {
 }
 
 pub fn seconds_word(seconds: u32) -> String {
-    if seconds >= 60 && seconds % 60 == 0 {
+    if seconds >= 60 && seconds.is_multiple_of(60) {
         format!("{} min", seconds / 60)
     } else {
         format!("{seconds} s")

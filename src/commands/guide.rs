@@ -68,7 +68,7 @@ mod tests {
     }
 
     fn unbalanced_bold(line: &str) -> bool {
-        line.matches("**").count() % 2 != 0
+        !line.matches("**").count().is_multiple_of(2)
     }
 
     #[test]

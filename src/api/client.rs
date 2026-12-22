@@ -2,6 +2,7 @@ use std::ops::ControlFlow;
 use std::time::Duration;
 
 use anyhow::{anyhow, bail, Context, Result};
+use fundaia_contract::failure::FailureBody;
 use futures_util::StreamExt;
 use percent_encoding::{utf8_percent_encode, NON_ALPHANUMERIC};
 use reqwest::{Method, StatusCode};
@@ -108,14 +109,6 @@ impl std::error::Error for ApiError {}
 pub struct Answer<T> {
     pub raw: serde_json::Value,
     pub body: T,
-}
-
-#[derive(serde::Deserialize)]
-struct ErrorBody {
-    #[serde(default)]
-    error: Option<String>,
-    #[serde(default)]
-    message: Option<String>,
 }
 
 impl ApiClient {
@@ -354,10 +347,7 @@ impl ApiClient {
             return Ok(text);
         }
 
-        let body: ErrorBody = serde_json::from_str(&text).unwrap_or(ErrorBody {
-            error: None,
-            message: None,
-        });
+        let body: FailureBody = serde_json::from_str(&text).unwrap_or_default();
 
         let message = body.message.unwrap_or_else(|| match status {
             StatusCode::UNAUTHORIZED => "not signed in: run `fundaia login`".to_owned(),
