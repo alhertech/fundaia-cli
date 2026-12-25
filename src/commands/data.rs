@@ -75,6 +75,12 @@ pub async fn tables(
     }
 
     table.print();
+    if overview.relations_dropped {
+        println!(
+            "  {}",
+            "hay más de las que caben en esta lista".style(theme::muted())
+        );
+    }
     Ok(())
 }
 
@@ -187,7 +193,11 @@ fn print_query_footer(outcome: &QueryOutcome) {
         ));
     }
     println!("  {}", line.style(theme::muted()));
-    print_truncations(outcome.cells_truncated, outcome.rows_dropped);
+    print_truncations(
+        outcome.cells_truncated,
+        outcome.rows_dropped,
+        outcome.columns_dropped,
+    );
 }
 
 fn rehearsal_line(command: &str, touched: &str) -> String {
@@ -232,10 +242,14 @@ fn print_execution(outcome: &ExecutionOutcome) {
     }
 
     print_rows(&outcome.columns, &outcome.rows);
-    print_truncations(outcome.cells_truncated, outcome.rows_dropped);
+    print_truncations(
+        outcome.cells_truncated,
+        outcome.rows_dropped,
+        outcome.columns_dropped,
+    );
 }
 
-fn print_truncations(cells: bool, rows: bool) {
+fn print_truncations(cells: bool, rows: bool, columns: bool) {
     if cells {
         println!(
             "  {}",
@@ -246,6 +260,12 @@ fn print_truncations(cells: bool, rows: bool) {
         println!(
             "  {}",
             "la respuesta llegó a su tamaño máximo y quedaron filas fuera".style(theme::muted())
+        );
+    }
+    if columns {
+        println!(
+            "  {}",
+            "hay más columnas de las que se muestran".style(theme::muted())
         );
     }
 }

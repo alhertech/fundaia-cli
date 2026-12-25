@@ -1694,6 +1694,8 @@ pub struct WorkflowLogPage {
 pub struct DataOverview {
     pub status: DataStatus,
     pub relations: Vec<DataRelation>,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub relations_dropped: bool,
 }
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -1729,6 +1731,8 @@ pub struct QueryOutcome {
     pub limit: u64,
     pub cells_truncated: bool,
     pub rows_dropped: bool,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub columns_dropped: bool,
     #[serde(default)]
     pub failure: Option<String>,
 }
@@ -1747,6 +1751,8 @@ pub struct ExecutionOutcome {
     pub rows: Vec<Vec<Option<String>>>,
     pub cells_truncated: bool,
     pub rows_dropped: bool,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub columns_dropped: bool,
     #[serde(default)]
     pub failure: Option<String>,
 }

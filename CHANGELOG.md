@@ -18,6 +18,11 @@ esto, que es la razón de que exista el archivo.
 
 ## Unreleased
 
+## v0.105.0 2026-12-25
+
+- **`fundaia data` dice cuándo no cabe todo.** Una base con muchísimas tablas o un resultado con muchísimas columnas llega
+  resumido, y la respuesta avisa de que hay más en vez de callárselo.
+
 ## v0.104.0 2026-12-18
 
 - **La conexión con Fundaia aguanta a un ordenador cuántico.** `fundaia` acuerda la clave con X25519 y ML-KEM-768 a la
