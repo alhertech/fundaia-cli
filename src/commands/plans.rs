@@ -6,11 +6,10 @@ use owo_colors::OwoColorize;
 
 use crate::api::client::ApiClient;
 use crate::api::models::billing::{Plan, PlanCatalogue, UnitPrices};
-use crate::commands::analytics::grouped;
 use crate::output::Format;
-use crate::render::sanitise;
+use crate::render::number::grouped;
 use crate::render::table::{Cell, Table};
-use crate::render::theme;
+use crate::render::{sanitise, theme};
 
 mod custom;
 

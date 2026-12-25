@@ -3,22 +3,15 @@ use std::io::{BufRead, IsTerminal, Write};
 use anyhow::{Context, Result};
 use owo_colors::OwoColorize;
 
+use self::cli::{AskArgs, SearchArgs};
 use crate::api::client::{ApiClient, AssistantEvent};
 use crate::api::models::{AssistantProposal, AssistantStep};
 use crate::exit::Refused;
-use crate::output::{self, Format};
-use crate::render::number;
-use crate::render::sanitise;
+use crate::output::Format;
 use crate::render::table::{Cell, Table};
-use crate::render::theme;
-use crate::render::time;
+use crate::render::{number, sanitise, theme, time};
 
-pub struct AskRequest<'a> {
-    pub question: Option<&'a str>,
-    pub project: Option<&'a str>,
-    pub service: Option<&'a str>,
-    pub conversation: Option<&'a str>,
-}
+pub mod cli;
 
 #[derive(Default)]
 pub struct Turn {
@@ -123,15 +116,15 @@ fn status_note(status: Option<&str>) -> Option<&'static str> {
     }
 }
 
-async fn conversation_for(client: &ApiClient, request: &AskRequest<'_>) -> Result<String> {
-    if let Some(id) = request.conversation {
+async fn conversation_for(client: &ApiClient, args: &AskArgs) -> Result<String> {
+    if let Some(id) = args.conversation.as_deref() {
         return Ok(id.to_owned());
     }
-    let project = match request.project {
+    let project = match args.project.as_deref() {
         Some(reference) => Some(client.find_project(reference).await?),
         None => None,
     };
-    let service = match (&project, request.service) {
+    let service = match (&project, args.service.as_deref()) {
         (Some(project), Some(reference)) => {
             Some(client.find_service(&project.id, reference).await?)
         }
@@ -167,9 +160,10 @@ fn ask_to_confirm(proposal: &AssistantProposal) -> Result<bool> {
     Ok(is_yes(&line))
 }
 
-pub async fn ask(client: &ApiClient, request: AskRequest<'_>, format: Format) -> Result<()> {
-    let question = request
+async fn ask(client: &ApiClient, args: &AskArgs, format: Format) -> Result<()> {
+    let question = args
         .question
+        .as_deref()
         .map(str::trim)
         .filter(|text| !text.is_empty())
         .ok_or_else(|| {
@@ -177,7 +171,7 @@ pub async fn ask(client: &ApiClient, request: AskRequest<'_>, format: Format) ->
                 "escribe la pregunta entre comillas, como en fundaia ask \"¿por qué falla api?\"",
             )
         })?;
-    let conversation_id = conversation_for(client, &request).await?;
+    let conversation_id = conversation_for(client, args).await?;
     let interactive = !format.is_json() && std::io::stdin().is_terminal();
 
     let mut turn = Turn::default();
@@ -217,7 +211,7 @@ pub async fn ask(client: &ApiClient, request: AskRequest<'_>, format: Format) ->
             .and_then(|messages| messages.last())
             .cloned()
             .unwrap_or(serde_json::Value::Null);
-        output::emit(&serde_json::json!({
+        format.emit(&serde_json::json!({
             "conversation": detail.raw.get("conversation").cloned().unwrap_or(serde_json::Value::Null),
             "message": message,
         }));
@@ -241,7 +235,7 @@ pub async fn ask(client: &ApiClient, request: AskRequest<'_>, format: Format) ->
     }
 }
 
-pub async fn list(client: &ApiClient, format: Format) -> Result<()> {
+async fn list(client: &ApiClient, format: Format) -> Result<()> {
     let answer = client.assistant_conversations().await?;
     if format.answered_in_json(&answer.raw) {
         return Ok(());
@@ -259,14 +253,8 @@ pub async fn list(client: &ApiClient, format: Format) -> Result<()> {
     Ok(())
 }
 
-pub async fn search(
-    client: &ApiClient,
-    query: &str,
-    kinds: &[String],
-    limit: Option<u32>,
-    format: Format,
-) -> Result<()> {
-    let answer = client.search(query, kinds, limit).await?;
+pub async fn search(client: &ApiClient, args: &SearchArgs, format: Format) -> Result<()> {
+    let answer = client.search(&args.query, &args.kind, args.limit).await?;
     if format.answered_in_json(&answer.raw) {
         return Ok(());
     }
@@ -274,7 +262,7 @@ pub async fn search(
     if answer.body.groups.is_empty() {
         println!(
             "Nada coincide con \"{}\" en los proyectos que ves.",
-            sanitise::plain(query.trim())
+            sanitise::plain(args.query.trim())
         );
         return Ok(());
     }
@@ -295,6 +283,14 @@ pub async fn search(
         table.print();
     }
     Ok(())
+}
+
+pub async fn answer(client: &ApiClient, args: &AskArgs, format: Format) -> Result<()> {
+    if args.list {
+        list(client, format).await
+    } else {
+        ask(client, args, format).await
+    }
 }
 
 #[cfg(test)]
@@ -360,12 +356,15 @@ mod tests {
     #[test]
     fn it_should_wait_for_a_pending_proposal() {
         let mut turn = Turn::default();
-        turn.absorb(AssistantEvent::Proposal(proposal("pending")), Format::Json);
+        turn.absorb(
+            AssistantEvent::Proposal(proposal("pending")),
+            Format::Json(None),
+        );
         turn.absorb(
             AssistantEvent::Done {
                 status: "awaiting".to_owned(),
             },
-            Format::Json,
+            Format::Json(None),
         );
         assert_eq!(turn.awaiting().map(|one| one.id.as_str()), Some("apr_1"));
     }
@@ -375,13 +374,13 @@ mod tests {
         let mut turn = Turn::default();
         turn.absorb(
             AssistantEvent::Proposal(proposal("confirmed")),
-            Format::Json,
+            Format::Json(None),
         );
         turn.absorb(
             AssistantEvent::Done {
                 status: "answered".to_owned(),
             },
-            Format::Json,
+            Format::Json(None),
         );
         assert_eq!(turn.awaiting(), None);
     }
@@ -395,7 +394,7 @@ mod tests {
                     cost_micros: 1_500,
                     ..Default::default()
                 }),
-                Format::Json,
+                Format::Json(None),
             );
         }
         assert_eq!(turn.cost_micros, 3_000);

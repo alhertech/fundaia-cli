@@ -4,12 +4,11 @@ use owo_colors::OwoColorize;
 use crate::api::client::ApiClient;
 use crate::api::models::{Member, WorkspaceClosure};
 use crate::exit::Refused;
-use crate::output::{self, Format};
-use crate::render::number;
-use crate::render::sanitise;
+use crate::output::Format;
 use crate::render::table::{Cell, Table};
-use crate::render::theme;
-use crate::render::time;
+use crate::render::{number, sanitise, theme, time};
+
+pub mod cli;
 
 fn role_label(role: &str) -> &str {
     match role {
@@ -420,7 +419,7 @@ pub async fn members(client: &ApiClient, reference: Option<&str>, format: Format
     );
 
     if format.is_json() {
-        output::emit(&serde_json::json!({
+        format.emit(&serde_json::json!({
             "workspace": workspace,
             "members": members?,
             "invitations": invitations?,

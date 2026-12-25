@@ -1,13 +1,14 @@
 use anyhow::Result;
 use owo_colors::OwoColorize;
 
+use self::cli::{AutoPromoteArgs, ScheduleAddArgs};
 use crate::api::client::{ApiClient, AutoPromotionDraft, FreezeDraft, ScheduledActionDraft};
 use crate::api::models::{AutoPromotion, Freeze, FreezeStatus, HeldDeployment, ScheduledAction};
-use crate::output::{self, Format};
-use crate::render::sanitise;
+use crate::output::Format;
 use crate::render::table::{short_sha, Cell, Table};
-use crate::render::theme;
-use crate::render::time;
+use crate::render::{sanitise, theme, time};
+
+pub mod cli;
 
 const DEFAULT_ENVIRONMENT: &str = "production";
 
@@ -294,31 +295,17 @@ fn action_row(action: &ScheduledAction) -> Vec<Cell> {
     ]
 }
 
-pub struct ActionRequest<'a> {
-    pub project: &'a str,
-    pub service: &'a str,
-    pub action: &'a str,
-    pub at: Option<&'a str>,
-    pub cron: Option<&'a str>,
-    pub timezone: Option<&'a str>,
-    pub confirm: Option<&'a str>,
-}
-
-pub async fn schedule(
-    client: &ApiClient,
-    request: ActionRequest<'_>,
-    format: Format,
-) -> Result<()> {
-    let (_, service) = client.locate(request.project, request.service).await?;
+pub async fn schedule(client: &ApiClient, args: &ScheduleAddArgs, format: Format) -> Result<()> {
+    let (_, service) = client.locate(&args.project, &args.service).await?;
     let answer = client
         .schedule_action(
             &service.id,
             &ScheduledActionDraft {
-                action: request.action,
-                at: request.at,
-                cron: request.cron,
-                timezone: request.timezone,
-                confirm: request.confirm,
+                action: &args.action,
+                at: args.at.as_deref(),
+                cron: args.cron.as_deref(),
+                timezone: args.timezone.as_deref(),
+                confirm: args.protected.confirm.as_deref(),
             },
         )
         .await?;
@@ -350,7 +337,7 @@ pub async fn unschedule(
         .await?;
 
     if format.is_json() {
-        output::emit(&answer);
+        format.emit(&answer);
         return Ok(());
     }
     println!(
@@ -419,30 +406,21 @@ fn rule_row(rule: &AutoPromotion) -> Vec<Cell> {
     ]
 }
 
-pub struct RuleRequest<'a> {
-    pub project: &'a str,
-    pub from: &'a str,
-    pub to: &'a str,
-    pub services: &'a [String],
-    pub minutes: Option<u32>,
-    pub confirm: Option<&'a str>,
-}
-
 pub async fn auto_promote(
     client: &ApiClient,
-    request: RuleRequest<'_>,
+    args: &AutoPromoteArgs,
     format: Format,
 ) -> Result<()> {
-    let project = client.find_project(request.project).await?;
+    let project = client.find_project(&args.project).await?;
     let answer = client
         .add_auto_promotion(
             &project.id,
             &AutoPromotionDraft {
-                from: request.from,
-                to: request.to,
-                services: request.services,
-                healthy_minutes: request.minutes,
-                confirm: request.confirm,
+                from: &args.from,
+                to: &args.to,
+                services: &args.services,
+                healthy_minutes: args.minutes,
+                confirm: args.protected.confirm.as_deref(),
             },
         )
         .await?;
@@ -472,7 +450,7 @@ pub async fn remove_auto_promotion(
     let answer = client.remove_auto_promotion(&project.id, rule_id).await?;
 
     if format.is_json() {
-        output::emit(&answer);
+        format.emit(&answer);
         return Ok(());
     }
     println!(
@@ -490,10 +468,8 @@ mod tests {
 
     fn production() -> EnvironmentGlimpse {
         EnvironmentGlimpse {
-            id: "env_1".to_owned(),
             name: "production".to_owned(),
             slug: "production".to_owned(),
-            is_default: true,
         }
     }
 
@@ -520,7 +496,6 @@ mod tests {
             healthy_minutes: 10,
             last_status: None,
             last_reason: None,
-            last_promoted_at: None,
         };
         assert_eq!(services_of(&rule), "todos");
     }

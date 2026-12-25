@@ -6,7 +6,7 @@ use owo_colors::{OwoColorize, Style};
 use super::wording::{approximately, remaining_seconds};
 use crate::api::client::{Answer, ApiClient};
 use crate::api::models::database_updates::{PhaseStatus, Upgrade, UpgradePhase, UpgradeStatus};
-use crate::output;
+use crate::output::Format;
 use crate::render::progress::ProgressLine;
 use crate::render::table::display_width;
 use crate::render::time::{elapsed, format_millis};
@@ -71,15 +71,24 @@ impl ChangeDetector {
     }
 }
 
-#[derive(Default)]
 pub struct JsonLines {
     changes: ChangeDetector,
+    format: Format,
+}
+
+impl JsonLines {
+    pub fn new(format: Format) -> Self {
+        Self {
+            changes: ChangeDetector::default(),
+            format,
+        }
+    }
 }
 
 impl UpgradeObserver for JsonLines {
     fn seen(&mut self, answer: &Answer<Upgrade>) {
         if self.changes.changed(&answer.body) {
-            output::emit(&answer.raw);
+            self.format.emit(&answer.raw);
         }
     }
 }
@@ -230,12 +239,11 @@ mod tests {
     use std::collections::VecDeque;
 
     use super::*;
-    use crate::api::models::database_updates::{UpgradeEstimate, UpgradeKind};
+    use crate::api::models::database_updates::UpgradeKind;
 
     fn upgrade(status: UpgradeStatus, phase_statuses: &[PhaseStatus]) -> Upgrade {
         Upgrade {
             id: "dbu_x".to_owned(),
-            service_environment_id: "sve_db".to_owned(),
             kind: UpgradeKind::Major,
             from_version: Some("16.13".to_owned()),
             to_version: Some("18.7".to_owned()),
@@ -253,15 +261,10 @@ mod tests {
                     finished_at: None,
                 })
                 .collect(),
-            estimate: UpgradeEstimate {
-                total_seconds: 140,
-                downtime_seconds: 120,
-            },
             started_at: "2026-11-16T12:00:00.000Z".to_owned(),
             finished_at: None,
             error: None,
             rollback_available_until: None,
-            started_by: None,
         }
     }
 

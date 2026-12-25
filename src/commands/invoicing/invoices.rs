@@ -7,10 +7,8 @@ use super::WorkspaceChoice;
 use crate::api::client::{ApiClient, InvoicesQuery};
 use crate::api::models::invoicing::{InvoiceView, InvoicesPage};
 use crate::output::Format;
-use crate::render::sanitise;
 use crate::render::table::{Cell, Table};
-use crate::render::theme;
-use crate::render::time;
+use crate::render::{sanitise, theme, time};
 
 #[derive(Args)]
 pub struct InvoicesArgs {

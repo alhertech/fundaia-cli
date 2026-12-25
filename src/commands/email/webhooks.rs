@@ -6,6 +6,7 @@ use serde_json::{Map, Value};
 use super::shared::{confirmed, done, hint, insert_list, insert_text, one_named, removed};
 use crate::api::client::ApiClient;
 use crate::api::models::email::{EmailWebhook, EmailWebhookDelivery};
+use crate::commands::flags::either;
 use crate::commands::team::project_for;
 use crate::exit::Refused;
 use crate::output::Format;
@@ -255,13 +256,7 @@ pub async fn run(
             enable,
             disable,
         }) => {
-            let enabled = if enable {
-                Some(true)
-            } else if disable {
-                Some(false)
-            } else {
-                None
-            };
+            let enabled = either(enable, disable);
             let body = webhook_body(endpoint.as_deref(), &events, enabled);
             if body.as_object().is_none_or(Map::is_empty) {
                 return Err(Refused::invalid(

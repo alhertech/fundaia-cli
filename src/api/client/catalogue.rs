@@ -11,11 +11,8 @@ pub struct DeployLinkRequest<'a> {
 
 impl ApiClient {
     pub async fn catalogue_entry(&self, key: &str) -> Result<Answer<CatalogueEntryPage>> {
-        self.get_answer(&format!(
-            "/api/infra/catalogue/templates/{}",
-            utf8_percent_encode(key, NON_ALPHANUMERIC)
-        ))
-        .await
+        self.get_answer(&format!("/api/infra/catalogue/templates/{}", escaped(key)))
+            .await
     }
 
     pub async fn deploy_link(
@@ -44,7 +41,7 @@ pub fn deploy_link_query(request: &DeployLinkRequest<'_>) -> String {
         value
             .map(str::trim)
             .filter(|value| !value.is_empty())
-            .map(|value| format!("{key}={}", utf8_percent_encode(value, NON_ALPHANUMERIC)))
+            .map(|value| format!("{key}={}", escaped(value)))
     })
     .collect::<Vec<_>>()
     .join("&")

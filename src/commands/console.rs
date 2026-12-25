@@ -3,9 +3,7 @@ use owo_colors::OwoColorize;
 
 use crate::api::client::ApiClient;
 use crate::output::Format;
-use crate::render::number;
-use crate::render::sanitise;
-use crate::render::theme;
+use crate::render::{number, sanitise, theme};
 
 pub async fn exec(
     client: &ApiClient,

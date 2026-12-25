@@ -2,48 +2,40 @@ use std::time::Duration;
 
 use anyhow::{anyhow, Result};
 use owo_colors::OwoColorize;
+use serde::Serialize;
 
-use crate::api::client::ApiClient;
-use crate::api::models::{Deployment, DeploymentDetail};
+use self::cli::{DeployArgs, RedeployArgs, RollbackArgs};
+use crate::api::client::{ApiClient, LogFilter};
+use crate::api::models::{Deployment, DeploymentDetail, LogLine};
 use crate::exit::{DeploymentFailed, Refused};
-use crate::output::{self, Format};
+use crate::output::Format;
 use crate::render::logs::{render_line, LineFormat};
 use crate::render::pipeline::PipelineView;
 use crate::render::theme;
 use crate::render::time::elapsed;
 
-pub struct DeployRequest<'a> {
-    pub project: &'a str,
-    pub service: &'a str,
-    pub restart: bool,
-    pub no_cache: bool,
-    pub follow: bool,
-}
+pub mod cli;
 
-pub async fn run(client: &ApiClient, request: DeployRequest<'_>, format: Format) -> Result<()> {
-    let DeployRequest {
-        project: project_reference,
-        service: service_reference,
-        restart,
-        no_cache,
-        follow,
-    } = request;
-    let (project, service) = client.locate(project_reference, service_reference).await?;
+const LINES_OF_A_FAILURE: usize = 40;
 
-    let deployment = if restart {
+pub async fn run(client: &ApiClient, args: &DeployArgs, format: Format) -> Result<()> {
+    let client = &args.release.applied_to(client);
+    let (project, service) = client.locate(&args.project, &args.service).await?;
+
+    let deployment = if args.restart {
         client.restart(&service.id).await?
-    } else if no_cache {
+    } else if args.no_cache {
         client.deploy_without_cache(&service.id).await?
     } else {
         client.deploy(&service.id).await?
     };
 
     if format.is_json() {
-        if !follow {
-            output::emit(&deployment);
+        if args.detach {
+            format.emit(&deployment);
             return Ok(());
         }
-        return watch_json(client, &deployment).await;
+        return watch_json(client, &deployment, format).await;
     }
 
     println!();
@@ -61,7 +53,7 @@ pub async fn run(client: &ApiClient, request: DeployRequest<'_>, format: Format)
     );
     println!();
 
-    if !follow {
+    if args.detach {
         println!(
             "  {}",
             format!(
@@ -76,36 +68,26 @@ pub async fn run(client: &ApiClient, request: DeployRequest<'_>, format: Format)
     watch(client, &deployment).await
 }
 
-pub async fn redeploy(
-    client: &ApiClient,
-    project_reference: &str,
-    service_reference: &str,
-    number: u32,
-    format: Format,
-) -> Result<()> {
+pub async fn redeploy(client: &ApiClient, args: &RedeployArgs, format: Format) -> Result<()> {
+    let client = &args.release.applied_to(client);
     go_back(
         client,
-        project_reference,
-        service_reference,
-        number,
+        &args.project,
+        &args.service,
+        args.number,
         Back::Rebuild,
         format,
     )
     .await
 }
 
-pub async fn rollback(
-    client: &ApiClient,
-    project_reference: &str,
-    service_reference: &str,
-    number: u32,
-    format: Format,
-) -> Result<()> {
+pub async fn rollback(client: &ApiClient, args: &RollbackArgs, format: Format) -> Result<()> {
+    let client = &args.protected.applied_to(client);
     go_back(
         client,
-        project_reference,
-        service_reference,
-        number,
+        &args.project,
+        &args.service,
+        args.number,
         Back::Reuse,
         format,
     )
@@ -136,7 +118,7 @@ async fn go_back(
     };
 
     if format.is_json() {
-        return watch_json(client, &started).await;
+        return watch_json(client, &started, format).await;
     }
 
     println!();
@@ -186,7 +168,7 @@ pub async fn cancel(
     let detail = client.cancel(&target.id).await?;
 
     if format.is_json() {
-        emit_detail(&detail);
+        emit_detail(&detail, None, format);
         return Ok(());
     }
 
@@ -237,17 +219,18 @@ pub async fn watch(client: &ApiClient, deployment: &Deployment) -> Result<()> {
     outcome
 }
 
-pub async fn watch_json(client: &ApiClient, deployment: &Deployment) -> Result<()> {
+pub async fn watch_json(client: &ApiClient, deployment: &Deployment, format: Format) -> Result<()> {
     loop {
         let detail = client.deployment(&deployment.id).await?;
 
         if detail.pipeline.finished {
-            emit_detail(&detail);
-
-            if !detail.pipeline.succeeded {
-                return Err(failed(&detail.deployment));
+            if detail.pipeline.succeeded {
+                emit_detail(&detail, None, format);
+                return Ok(());
             }
-            return Ok(());
+            let log = failed_step(client, &detail).await;
+            emit_detail(&detail, log.as_ref(), format);
+            return Err(failed(&detail.deployment));
         }
 
         tokio::time::sleep(Duration::from_secs(1)).await;
@@ -309,11 +292,43 @@ fn failed(deployment: &Deployment) -> anyhow::Error {
     .into()
 }
 
-fn emit_detail(detail: &DeploymentDetail) {
-    output::emit(&serde_json::json!({
+#[derive(Serialize)]
+pub struct StepLog {
+    pub step: Option<String>,
+    pub lines: Vec<LogLine>,
+}
+
+pub async fn failed_step(client: &ApiClient, detail: &DeploymentDetail) -> Option<StepLog> {
+    let step = detail
+        .pipeline
+        .stages
+        .iter()
+        .find(|stage| stage.state == "failed")
+        .map(|stage| stage.id.clone());
+    let lines = client
+        .read_log(
+            &detail.deployment.id,
+            0,
+            LogFilter {
+                stage: step.as_deref(),
+                tail: Some(LINES_OF_A_FAILURE),
+                ..LogFilter::default()
+            },
+        )
+        .await
+        .ok()?;
+    Some(StepLog { step, lines })
+}
+
+fn emit_detail(detail: &DeploymentDetail, log: Option<&StepLog>, format: Format) {
+    let mut answer = serde_json::json!({
         "deployment": detail.deployment,
         "pipeline": detail.pipeline,
-    }));
+    });
+    if let Some(log) = log {
+        answer["log"] = serde_json::json!(log);
+    }
+    format.emit(&answer);
 }
 
 async fn stream_logs(client: &ApiClient, deployment_id: &str) -> Result<()> {

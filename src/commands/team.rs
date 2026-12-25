@@ -1,5 +1,3 @@
-use std::io::Read;
-
 use anyhow::Result;
 
 use crate::api::client::ApiClient;
@@ -33,9 +31,7 @@ pub fn only_project(mut projects: Vec<Project>) -> Result<Project> {
 
 pub fn text_of(words: &[String]) -> Result<String> {
     let text = if words.len() == 1 && words[0] == "-" {
-        let mut read = String::new();
-        std::io::stdin().read_to_string(&mut read)?;
-        read
+        crate::input::everything("el texto")?
     } else {
         words.join(" ")
     };
@@ -69,10 +65,6 @@ pub fn counted(count: u32, one: &str, many: &str) -> String {
     } else {
         format!("{count} {many}")
     }
-}
-
-pub fn address(client: &ApiClient, path: &str) -> String {
-    format!("{}{path}", client.base().trim_end_matches('/'))
 }
 
 #[cfg(test)]

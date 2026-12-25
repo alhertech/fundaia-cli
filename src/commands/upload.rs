@@ -6,11 +6,13 @@ use flate2::Compression;
 use ignore::WalkBuilder;
 use owo_colors::OwoColorize;
 
+use self::cli::UpArgs;
 use crate::api::client::ApiClient;
 use crate::commands::deploy;
-use crate::output::{self, Format};
-use crate::render::number;
-use crate::render::theme;
+use crate::output::Format;
+use crate::render::{number, theme};
+
+pub mod cli;
 
 const LIMIT_BYTES: u64 = 500 * 1024 * 1024;
 
@@ -44,16 +46,10 @@ pub struct Packed {
     pub withheld: Vec<String>,
 }
 
-pub async fn run(
-    client: &ApiClient,
-    project_reference: &str,
-    service_reference: &str,
-    directory: &Path,
-    deploy_it: bool,
-    follow: bool,
-    format: Format,
-) -> Result<()> {
-    let (project, service) = client.locate(project_reference, service_reference).await?;
+pub async fn run(client: &ApiClient, args: &UpArgs, format: Format) -> Result<()> {
+    let client = &args.release.applied_to(client);
+    let directory = Path::new(&args.path);
+    let (project, service) = client.locate(&args.project, &args.service).await?;
 
     let packed = pack(directory)?;
     let name = archive_name(directory);
@@ -80,12 +76,12 @@ pub async fn run(
     }
 
     let accepted = client
-        .upload(&service.id, packed.bytes, &name, deploy_it)
+        .upload(&service.id, packed.bytes, &name, !args.no_deploy)
         .await?;
 
     let Some(deployment) = accepted.deployment else {
         if format.is_json() {
-            output::emit(&accepted.upload);
+            format.emit(&accepted.upload);
         } else {
             println!(
                 "  {} Código guardado. Despliégalo con fundaia deploy {} {}",
@@ -98,14 +94,14 @@ pub async fn run(
     };
 
     if format.is_json() {
-        if !follow {
-            output::emit(&deployment);
+        if args.detach {
+            format.emit(&deployment);
             return Ok(());
         }
-        return deploy::watch_json(client, &deployment).await;
+        return deploy::watch_json(client, &deployment, format).await;
     }
 
-    if !follow {
+    if args.detach {
         println!(
             "  {}",
             format!(

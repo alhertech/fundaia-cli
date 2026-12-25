@@ -33,13 +33,10 @@ impl ApiClient {
         method: Option<&str>,
         origin: Option<&str>,
     ) -> Result<Answer<GatewayRulePreview>> {
-        let mut query = format!("?url={}", utf8_percent_encode(url, NON_ALPHANUMERIC));
+        let mut query = format!("?url={}", escaped(url));
         for (name, value) in [("method", method), ("origin", origin)] {
             if let Some(value) = value.map(str::trim).filter(|value| !value.is_empty()) {
-                query.push_str(&format!(
-                    "&{name}={}",
-                    utf8_percent_encode(value, NON_ALPHANUMERIC)
-                ));
+                query.push_str(&format!("&{name}={}", escaped(value)));
             }
         }
         self.answer(

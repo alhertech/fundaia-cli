@@ -20,16 +20,10 @@ impl ApiClient {
     ) -> Result<Vec<WorkflowRun<WorkflowJobSummary>>> {
         let mut path = format!("/api/infra/projects/{project_id}/workflow-runs?limit={limit}");
         if let Some(workflow_path) = workflow_path {
-            path.push_str(&format!(
-                "&path={}",
-                utf8_percent_encode(workflow_path, NON_ALPHANUMERIC)
-            ));
+            path.push_str(&format!("&path={}", escaped(workflow_path)));
         }
         if let Some(commit) = commit {
-            path.push_str(&format!(
-                "&commit={}",
-                utf8_percent_encode(commit, NON_ALPHANUMERIC)
-            ));
+            path.push_str(&format!("&commit={}", escaped(commit)));
         }
         Ok(self.get::<WorkflowRunsPage>(&path).await?.runs)
     }

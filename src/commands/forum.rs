@@ -1,4 +1,4 @@
-use std::io::{IsTerminal, Read};
+use std::io::IsTerminal;
 use std::path::Path;
 
 use anyhow::{Context, Result};
@@ -10,6 +10,8 @@ use crate::api::models::{ForumAuthor, ForumReply, ForumThread};
 use crate::exit;
 use crate::output::Format;
 use crate::render::{markdown, sanitise, theme, time};
+
+pub mod cli;
 
 pub struct ForumDraft<'a> {
     pub category: &'a str,
@@ -97,9 +99,7 @@ pub fn read_body(text: Option<&str>, file: Option<&Path>) -> Result<String> {
         )
         .into());
     }
-    let mut read = String::new();
-    std::io::stdin().read_to_string(&mut read)?;
-    Ok(read)
+    crate::input::everything("el mensaje")
 }
 
 fn author_words(author: &ForumAuthor) -> String {
@@ -243,10 +243,7 @@ pub async fn show(client: &ApiClient, reference: &str, format: Format) -> Result
         )
         .style(theme::muted())
     );
-    println!(
-        "  {}",
-        client_address(client, &thread.path).style(theme::muted())
-    );
+    println!("  {}", client.address(&thread.path).style(theme::muted()));
     println!();
     println!(
         "{}",
@@ -257,10 +254,6 @@ pub async fn show(client: &ApiClient, reference: &str, format: Format) -> Result
     }
     println!();
     Ok(())
-}
-
-fn client_address(client: &ApiClient, path: &str) -> String {
-    format!("{}{path}", client.base().trim_end_matches('/'))
 }
 
 pub async fn post(client: &ApiClient, draft: ForumDraft<'_>, format: Format) -> Result<()> {
@@ -283,10 +276,7 @@ pub async fn post(client: &ApiClient, draft: ForumDraft<'_>, format: Format) -> 
         sanitise::plain(&thread.title).style(theme::strong()),
         category_name(&thread.category),
     );
-    println!(
-        "  {}",
-        client_address(client, &thread.path).style(theme::muted())
-    );
+    println!("  {}", client.address(&thread.path).style(theme::muted()));
     Ok(())
 }
 
@@ -316,7 +306,7 @@ pub async fn reply(
         "  {}",
         format!(
             "{}#respuesta-{}",
-            client_address(client, &thread.path),
+            client.address(&thread.path),
             answer.body.reply.id
         )
         .style(theme::muted())

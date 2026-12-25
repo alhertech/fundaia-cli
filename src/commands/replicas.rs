@@ -5,9 +5,8 @@ use serde_json::{json, Value};
 use crate::api::client::ApiClient;
 use crate::api::models::{Autoscale, AutoscaleDecision, ReplicaContainer, ReplicaSet};
 use crate::output::Format;
-use crate::render::sanitise;
 use crate::render::table::{Cell, Table};
-use crate::render::theme;
+use crate::render::{sanitise, theme};
 
 pub async fn list(
     client: &ApiClient,
@@ -187,7 +186,6 @@ mod tests {
             ordinal: 1,
             container: "infra-tienda-web-7-r1".to_string(),
             server: ReplicaServer {
-                id: "local".to_string(),
                 name: "principal".to_string(),
             },
             host: "127.0.0.1".to_string(),

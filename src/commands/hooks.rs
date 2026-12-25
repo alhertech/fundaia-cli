@@ -1,13 +1,53 @@
 use anyhow::Result;
+use clap::Subcommand;
 use owo_colors::OwoColorize;
 
 use crate::api::client::ApiClient;
 use crate::api::models::DeployHook;
 use crate::output::Format;
-use crate::render::sanitise;
 use crate::render::table::{Cell, Table};
-use crate::render::theme;
-use crate::render::time;
+use crate::render::{sanitise, theme, time};
+
+#[derive(Subcommand)]
+pub enum HookCommand {
+    /// The deploy hooks of a service, each with its name, a hint of the token and its last call.
+    List { project: String, service: String },
+
+    /// Make one, and print its URL once.
+    ///
+    /// The URL is the credential. A `POST` to it deploys the service, with no
+    /// account and no token. Keep it where you keep your CI secrets.
+    Add {
+        project: String,
+        service: String,
+        /// Who will call it, to recognise it later, such as `GitHub Actions` or `CMS`.
+        name: String,
+    },
+
+    /// Revoke one, so its URL answers 404 from then on.
+    Rm {
+        project: String,
+        service: String,
+        /// Its name or id, as `hooks list` shows it.
+        hook: String,
+    },
+}
+
+pub async fn run(client: &ApiClient, command: HookCommand, format: Format) -> Result<()> {
+    match command {
+        HookCommand::List { project, service } => list(client, &project, &service, format).await,
+        HookCommand::Add {
+            project,
+            service,
+            name,
+        } => add(client, &project, &service, &name, format).await,
+        HookCommand::Rm {
+            project,
+            service,
+            hook,
+        } => remove(client, &project, &service, &hook, format).await,
+    }
+}
 
 pub async fn list(
     client: &ApiClient,
@@ -117,10 +157,8 @@ mod tests {
 
     fn hook(last_used_at: Option<&str>) -> DeployHook {
         DeployHook {
-            id: "dhk_1".to_owned(),
             name: "CI".to_owned(),
             token_hint: "fdh_…abcd".to_owned(),
-            created_at: "2026-10-16T10:00:00.000Z".to_owned(),
             last_used_at: last_used_at.map(str::to_owned),
         }
     }

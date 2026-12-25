@@ -1,16 +1,18 @@
 use anyhow::Result;
 use owo_colors::OwoColorize;
 
+use self::cli::{CopyDataArgs, PromoteArgs};
 use crate::api::client::{ApiClient, NewEnvironment};
 use crate::api::models::{
     DataCopyStep, Environment, PromotedImage, PromotionStep, ServiceCopy, VariableDifference,
 };
 use crate::exit;
 use crate::output::Format;
-use crate::render::sanitise;
 use crate::render::table::{short_sha, Cell, Table};
-use crate::render::theme;
 use crate::render::time::until;
+use crate::render::{sanitise, theme};
+
+pub mod cli;
 
 pub async fn list(client: &ApiClient, project_reference: &str, format: Format) -> Result<()> {
     let project = client.find_project(project_reference).await?;
@@ -186,7 +188,7 @@ pub async fn remove(
         .await?;
 
     if format.is_json() {
-        crate::output::emit(&serde_json::json!({ "deleted": environment.id, "dns": deletion.dns }));
+        format.emit(&serde_json::json!({ "deleted": environment.id, "dns": deletion.dns }));
         return Ok(());
     }
 
@@ -234,27 +236,15 @@ pub async fn expire(
     Ok(())
 }
 
-pub struct PromoteRequest<'a> {
-    pub project: &'a str,
-    pub from: &'a str,
-    pub to: &'a str,
-    pub services: &'a [String],
-    pub dry_run: bool,
-}
-
-pub async fn promote(
-    client: &ApiClient,
-    request: PromoteRequest<'_>,
-    format: Format,
-) -> Result<()> {
-    let project = client.find_project(request.project).await?;
-    let answer = if request.dry_run {
+pub async fn promote(client: &ApiClient, args: &PromoteArgs, format: Format) -> Result<()> {
+    let project = client.find_project(&args.project).await?;
+    let answer = if args.dry_run {
         client
-            .promotion_plan(&project.id, request.from, request.to, request.services)
+            .promotion_plan(&project.id, &args.from, &args.to, &args.services)
             .await?
     } else {
         client
-            .promote_environment(&project.id, request.from, request.to, request.services)
+            .promote_environment(&project.id, &args.from, &args.to, &args.services)
             .await?
     };
 
@@ -269,7 +259,7 @@ pub async fn promote(
         sanitise::plain(&plan.from.name).style(theme::strong()),
         theme::ARROW.style(theme::muted()),
         sanitise::plain(&plan.to.name).style(theme::strong()),
-        if request.dry_run {
+        if args.dry_run {
             "  (solo el plan, no cambia nada)"
         } else {
             ""
@@ -290,7 +280,7 @@ pub async fn promote(
         .filter(|step| step.status == "promoting")
         .count();
     println!();
-    if request.dry_run {
+    if args.dry_run {
         println!(
             "  {}",
             format!(
@@ -356,32 +346,19 @@ fn short_image(reference: &str) -> &str {
         .unwrap_or(reference)
 }
 
-pub struct DataCopyRequest<'a> {
-    pub project: &'a str,
-    pub from: &'a str,
-    pub to: &'a str,
-    pub services: &'a [String],
-    pub confirmation: Option<&'a str>,
-    pub dry_run: bool,
-}
+pub async fn copy_data(client: &ApiClient, args: &CopyDataArgs, format: Format) -> Result<()> {
+    let project = client.find_project(&args.project).await?;
 
-pub async fn copy_data(
-    client: &ApiClient,
-    request: DataCopyRequest<'_>,
-    format: Format,
-) -> Result<()> {
-    let project = client.find_project(request.project).await?;
-
-    let answer = if request.dry_run {
+    let answer = if args.dry_run {
         client
-            .data_copy_plan(&project.id, request.from, request.to, request.services)
+            .data_copy_plan(&project.id, &args.from, &args.to, &args.services)
             .await?
     } else {
         let target = named(
             client.environments(&project.id).await?.body.environments,
-            request.to,
+            &args.to,
         )?;
-        let confirmation = request.confirmation.unwrap_or_default();
+        let confirmation = args.confirm.as_deref().unwrap_or_default();
         if !confirms_target(&target, confirmation) {
             return Err(exit::Refused::invalid(format!(
                 "copiar datos a `{}` sustituye lo que tienen sus volúmenes (antes se hace una copia de seguridad). Repite su nombre con --confirm {}",
@@ -397,9 +374,9 @@ pub async fn copy_data(
         client
             .copy_environment_data(
                 &project.id,
-                request.from,
+                &args.from,
                 &target.id,
-                request.services,
+                &args.services,
                 confirmation,
             )
             .await?
@@ -416,7 +393,7 @@ pub async fn copy_data(
         sanitise::plain(&plan.from.name).style(theme::strong()),
         theme::ARROW.style(theme::muted()),
         sanitise::plain(&plan.to.name).style(theme::strong()),
-        if request.dry_run {
+        if args.dry_run {
             "  (solo el plan, no cambia nada)"
         } else {
             ""
@@ -674,13 +651,10 @@ mod tests {
 
     fn image(over: impl FnOnce(&mut PromotedImage)) -> PromotedImage {
         let mut image = PromotedImage {
-            deployment_id: "dep_7".to_owned(),
             number: 7,
             commit_sha: Some("c0ffee0123456789".to_owned()),
-            commit_subject: None,
             git_tag: None,
             image_reference: Some("localhost/infra/tienda/api--staging:7".to_owned()),
-            image_id: None,
         };
         over(&mut image);
         image

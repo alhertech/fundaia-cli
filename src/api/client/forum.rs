@@ -7,20 +7,16 @@ pub struct ForumQuery<'a> {
     pub page: Option<u32>,
 }
 
-fn encoded(text: &str) -> String {
-    utf8_percent_encode(text, NON_ALPHANUMERIC).to_string()
-}
-
 pub fn forum_threads_path(query: &ForumQuery<'_>) -> String {
     let mut parts = Vec::new();
     if let Some(category) = query.category {
-        parts.push(format!("category={}", encoded(category)));
+        parts.push(format!("category={}", escaped(category)));
     }
     if let Some(sort) = query.sort {
-        parts.push(format!("sort={}", encoded(sort)));
+        parts.push(format!("sort={}", escaped(sort)));
     }
     if let Some(search) = query.search {
-        parts.push(format!("q={}", encoded(search)));
+        parts.push(format!("q={}", escaped(search)));
     }
     if let Some(page) = query.page {
         parts.push(format!("page={page}"));
@@ -38,7 +34,7 @@ impl ApiClient {
     }
 
     pub async fn forum_thread(&self, thread_id: &str) -> Result<Answer<ForumThreadView>> {
-        self.get_answer(&format!("/api/infra/forum/threads/{}", encoded(thread_id)))
+        self.get_answer(&format!("/api/infra/forum/threads/{}", escaped(thread_id)))
             .await
     }
 
@@ -55,7 +51,7 @@ impl ApiClient {
         body: &str,
     ) -> Result<Answer<ForumReplyAnswer>> {
         self.post_answer(
-            &format!("/api/infra/forum/threads/{}/replies", encoded(thread_id)),
+            &format!("/api/infra/forum/threads/{}/replies", escaped(thread_id)),
             &serde_json::json!({ "body": body }),
         )
         .await
@@ -63,7 +59,7 @@ impl ApiClient {
 
     pub async fn vote_forum_post(&self, post_id: &str) -> Result<Answer<ForumVoteAnswer>> {
         self.post_answer(
-            &format!("/api/infra/forum/posts/{}/vote", encoded(post_id)),
+            &format!("/api/infra/forum/posts/{}/vote", escaped(post_id)),
             &serde_json::json!({}),
         )
         .await
@@ -76,7 +72,7 @@ impl ApiClient {
     ) -> Result<Answer<ForumThreadAnswer>> {
         self.answer(
             Method::PUT,
-            &format!("/api/infra/forum/threads/{}/accepted", encoded(thread_id)),
+            &format!("/api/infra/forum/threads/{}/accepted", escaped(thread_id)),
             Some(&serde_json::json!({ "replyId": reply_id })),
         )
         .await
@@ -89,7 +85,7 @@ impl ApiClient {
     ) -> Result<Answer<ForumThreadAnswer>> {
         self.answer(
             Method::PATCH,
-            &format!("/api/infra/forum/threads/{}/moderation", encoded(thread_id)),
+            &format!("/api/infra/forum/threads/{}/moderation", escaped(thread_id)),
             Some(body),
         )
         .await

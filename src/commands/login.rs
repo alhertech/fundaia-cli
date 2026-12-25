@@ -1,13 +1,36 @@
 use std::time::Duration;
 
 use anyhow::{bail, Context, Result};
+use clap::Args;
 use owo_colors::OwoColorize;
 
 use crate::api::client::ApiClient;
 use crate::api::models::{CollectedAuthorization, StartedAuthorization};
 use crate::config::{normalise_url, same_host, Config, Profile};
-use crate::output::{self, Format};
+use crate::output::Format;
 use crate::render::theme;
+
+#[derive(Args)]
+pub struct LoginArgs {
+    /// The instance to sign in to.
+    #[arg(long, default_value = "https://infrastructure.fundaia.com")]
+    pub url: String,
+
+    /// The name to save it under, one per account, so `--as-profile reservpark`
+    /// keeps a second account beside the first.
+    #[arg(long, default_value = "default")]
+    pub as_profile: String,
+
+    /// Print the address instead of opening it.
+    #[arg(long)]
+    pub no_browser: bool,
+}
+
+#[derive(Args)]
+pub struct LogoutArgs {
+    #[arg(long)]
+    pub profile: Option<String>,
+}
 
 pub async fn run(url: &str, profile_name: &str, open_browser: bool) -> Result<()> {
     let base = normalise_url(url);
@@ -157,7 +180,7 @@ pub async fn whoami(client: &ApiClient, format: Format) -> Result<()> {
     let identity = client.whoami().await?;
 
     if format.is_json() {
-        output::emit(&serde_json::json!({
+        format.emit(&serde_json::json!({
             "url": client.base(),
             "principal": identity,
         }));
@@ -196,7 +219,8 @@ pub fn logout(profile_name: Option<&str>) -> Result<()> {
         config.current = config.profiles.keys().next().cloned();
     }
 
-    config.save()?;
+    let saved = config.save()?;
+    crate::api::foresight::erase(&saved.with_file_name("foresight.json"));
 
     println!(
         "  {} Perfil `{name}` olvidado en esta máquina.",

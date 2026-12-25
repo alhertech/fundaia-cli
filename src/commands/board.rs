@@ -4,10 +4,12 @@ use serde_json::{Map, Value};
 
 use crate::api::client::{ApiClient, BoardFilter};
 use crate::api::models::{Board, BoardCard, BoardSummary, CardEvent};
-use crate::commands::team::{address, counted, person_name, project_for, text_of};
+use crate::commands::team::{counted, person_name, project_for, text_of};
 use crate::exit::Refused;
 use crate::output::Format;
 use crate::render::{markdown, sanitise, theme, time};
+
+pub mod cli;
 
 const COLUMNS: &[(&str, &str, &[&str])] = &[
     (
@@ -398,7 +400,7 @@ fn print_card_changed(client: &ApiClient, verb: &str, card: &BoardCard) {
         sanitise::plain(&card.title),
         format!("{verb} {}", column_name(&card.column)).style(theme::muted()),
     );
-    println!("  {}", address(client, &card.path).style(theme::muted()));
+    println!("  {}", client.address(&card.path).style(theme::muted()));
 }
 
 pub async fn list(
@@ -441,7 +443,7 @@ pub async fn show(
         sanitise::plain(&card.title).style(theme::strong()),
     );
     println!("  {}", card_facts(card));
-    println!("  {}", address(client, &card.path).style(theme::muted()));
+    println!("  {}", client.address(&card.path).style(theme::muted()));
     if let Some(body) = card.body.as_deref().filter(|body| !body.trim().is_empty()) {
         println!();
         println!("{}", markdown::body(&sanitise::plain(body)));

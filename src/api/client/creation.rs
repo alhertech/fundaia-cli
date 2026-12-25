@@ -32,7 +32,7 @@ impl ApiClient {
         self.post_answer(
             &format!(
                 "/api/infra/projects/{project_id}/stacks/{}{}",
-                utf8_percent_encode(key, NON_ALPHANUMERIC),
+                escaped(key),
                 self.environment_query('?')
             ),
             &serde_json::json!({ "deploy": deploy }),
@@ -57,10 +57,7 @@ impl ApiClient {
         }
 
         self.post_answer(
-            &format!(
-                "/api/infra/stacks/{}/projects",
-                utf8_percent_encode(key, NON_ALPHANUMERIC)
-            ),
+            &format!("/api/infra/stacks/{}/projects", escaped(key)),
             &serde_json::Value::Object(body),
         )
         .await

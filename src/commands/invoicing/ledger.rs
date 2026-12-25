@@ -6,9 +6,8 @@ use super::words::{amount_words, invoices_words, job_words, treatment_words};
 use crate::api::client::{ApiClient, LedgerPeriod};
 use crate::api::models::invoicing::{Ledger, LedgerTotals, StuckJob};
 use crate::output::Format;
-use crate::render::sanitise;
 use crate::render::table::{truncate, Cell, Table};
-use crate::render::theme;
+use crate::render::{sanitise, theme};
 
 const LEDGER_CURRENCY: &str = "eur";
 

@@ -6,10 +6,9 @@ use crate::api::models::billing::{BillingStanding, ServiceUsage, StorageUsage, W
 use crate::api::models::CostForecast;
 use crate::commands::costs::{day_words, euro_words, first_day_words};
 use crate::commands::plans::{cents_words, megabytes_words, plan_summary};
-use crate::output::{self, Format};
-use crate::render::sanitise;
+use crate::output::Format;
 use crate::render::table::{Cell, Table};
-use crate::render::theme;
+use crate::render::{sanitise, theme};
 
 const MIB_PER_GIB: f64 = 1024.0;
 
@@ -23,7 +22,7 @@ pub async fn show(client: &ApiClient, reference: Option<&str>, format: Format) -
     let workspace = client.find_workspace(reference).await?;
     if format.is_json() {
         let answer = client.workspace_billing(&workspace.id).await?;
-        output::emit(&answer.raw);
+        format.emit(&answer.raw);
         return Ok(());
     }
 

@@ -1,15 +1,14 @@
 use anyhow::Result;
 use owo_colors::OwoColorize;
 
-use crate::output::{self, Format};
-use crate::render::markdown;
-use crate::render::theme;
+use crate::output::Format;
+use crate::render::{markdown, theme};
 
 pub const GUIDE: &str = include_str!("../../AGENT.md");
 
 pub fn run(format: Format) -> Result<()> {
     if format.is_json() {
-        output::emit(&serde_json::json!({
+        format.emit(&serde_json::json!({
             "version": env!("CARGO_PKG_VERSION"),
             "markdown": GUIDE,
         }));
@@ -73,7 +72,7 @@ mod tests {
 
     #[test]
     fn it_should_name_no_command_the_parser_does_not_accept() {
-        let parser = crate::built();
+        let parser = crate::cli::built();
         let invented: Vec<&str> = commands_named_in(GUIDE)
             .into_iter()
             .filter(|named| {

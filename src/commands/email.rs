@@ -175,7 +175,7 @@ mod tests {
     use clap::Parser;
 
     use super::*;
-    use crate::{Cli, Command};
+    use crate::cli::{Cli, Command};
 
     fn email(arguments: &[&str]) -> EmailArgs {
         let cli = Cli::try_parse_from(["fundaia", "email"].iter().chain(arguments))

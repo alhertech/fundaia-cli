@@ -1,29 +1,59 @@
 use anyhow::{bail, Result};
+use clap::Args;
 use owo_colors::OwoColorize;
-use percent_encoding::{utf8_percent_encode, NON_ALPHANUMERIC};
 
-use crate::api::client::ApiClient;
+use crate::api::client::{escaped, ApiClient};
 use crate::api::models::{PlatformChangelog, PlatformRelease};
-use crate::changelog::{self, history, Release};
+use crate::changelog;
+use crate::changelog::{history, Release};
 use crate::output::Format;
-use crate::render::markdown;
-use crate::render::sanitise;
-use crate::render::theme;
 use crate::render::time::relative_since;
-use crate::update::version::Version;
+use crate::render::{markdown, sanitise, theme};
 
-pub struct Query {
+#[derive(Args)]
+pub struct ChangelogArgs {
+    /// One version, with or without its `v`. The running one by default.
+    ///
+    /// Positional, and named `release` in the code, because `--version` is
+    /// clap's and `propagate_version` hands it to every subcommand, so an
+    /// argument called `version` collides with it before the parser is even
+    /// built. The word somebody types is still a version.
+    #[arg(value_name = "VERSION")]
+    pub release: Option<String>,
+
+    /// Every version, newest first.
+    #[arg(long)]
     pub all: bool,
-    pub version: Option<String>,
+
+    /// What was published after a version, which is everything an upgrade brought.
+    #[arg(long)]
     pub since: Option<String>,
+
+    /// How many to show.
+    #[arg(short = 'n', long)]
     pub count: Option<usize>,
+
+    /// Which versions have run here, and since when.
+    ///
+    /// A different question from the changelog, which says what was published,
+    /// while this says what was on this machine.
+    #[arg(long)]
+    pub history: bool,
+
+    /// What the platform itself brought, read from the instance.
+    ///
+    /// The releases the instance publishes at /novedades, newest first, showing
+    /// the newest by default, or one version, --since, --all or -n. It asks the
+    /// profile's instance (or --url) and needs no token.
+    #[arg(long, conflicts_with = "history")]
+    pub platform: bool,
 }
 
-pub fn show(query: &Query, format: Format) -> Result<()> {
+pub fn show(args: &ChangelogArgs, format: Format) -> Result<()> {
     let releases = changelog::releases();
     let current = env!("CARGO_PKG_VERSION");
 
-    let chosen = match (&query.version, &query.since, query.all) {
+    let chosen = match (&args.release, &args.since, args.all) {
         (Some(version), _, _) => match changelog::only(releases, version) {
             Some(release) => vec![release],
             None => bail!("no hay notas de la versión {version} en este binario"),
@@ -33,7 +63,7 @@ pub fn show(query: &Query, format: Format) -> Result<()> {
         _ => changelog::running(releases, current).into_iter().collect(),
     };
 
-    let chosen = match query.count {
+    let chosen = match args.count {
         Some(count) => chosen.into_iter().take(count).collect(),
         None => chosen,
     };
@@ -127,14 +157,14 @@ fn print(releases: &[Release], current: &str) {
     println!();
 }
 
-pub async fn show_platform(client: &ApiClient, query: &Query, format: Format) -> Result<()> {
-    let answer = client.platform_changelog(&platform_path(query)).await?;
+pub async fn show_platform(client: &ApiClient, args: &ChangelogArgs, format: Format) -> Result<()> {
+    let answer = client.platform_changelog(&platform_path(args)).await?;
     let mut releases = answer.body.releases;
 
-    if let Some(floor) = &query.since {
-        releases = platform_since(releases, floor);
+    if let Some(floor) = &args.since {
+        releases = changelog::newer_than(releases, floor, |release| &release.version);
     }
-    if let Some(count) = query.count {
+    if let Some(count) = args.count {
         releases.truncate(count);
     }
 
@@ -178,28 +208,14 @@ pub async fn show_platform(client: &ApiClient, query: &Query, format: Format) ->
     Ok(())
 }
 
-pub fn platform_path(query: &Query) -> String {
+pub fn platform_path(args: &ChangelogArgs) -> String {
     let base = "/api/infra/changelog";
-    match (&query.version, &query.since, query.all, query.count) {
-        (Some(version), _, _, _) => format!(
-            "{base}?version={}",
-            utf8_percent_encode(version.trim(), NON_ALPHANUMERIC)
-        ),
+    match (&args.release, &args.since, args.all, args.count) {
+        (Some(version), _, _, _) => format!("{base}?version={}", escaped(version.trim())),
         (_, Some(_), _, _) | (_, _, true, _) => base.to_string(),
         (_, _, _, Some(count)) => format!("{base}?limit={}", count.max(1)),
         _ => format!("{base}?limit=1"),
     }
-}
-
-pub fn platform_since(releases: Vec<PlatformRelease>, floor: &str) -> Vec<PlatformRelease> {
-    let Some(floor) = Version::parse(floor.trim().trim_start_matches('v')) else {
-        return Vec::new();
-    };
-
-    releases
-        .into_iter()
-        .filter(|release| Version::parse(&release.version).is_some_and(|version| version > floor))
-        .collect()
 }
 
 pub fn platform_markdown(release: &PlatformRelease) -> String {
@@ -235,12 +251,14 @@ mod tests {
     use super::*;
     use fundaia_contract::changelog::{PlatformEntry, PlatformSection};
 
-    fn query() -> Query {
-        Query {
+    fn asked() -> ChangelogArgs {
+        ChangelogArgs {
             all: false,
-            version: None,
+            release: None,
             since: None,
             count: None,
+            history: false,
+            platform: false,
         }
     }
 
@@ -269,32 +287,32 @@ mod tests {
 
     #[test]
     fn it_should_ask_for_the_newest_release_by_default() {
-        assert_eq!(platform_path(&query()), "/api/infra/changelog?limit=1");
+        assert_eq!(platform_path(&asked()), "/api/infra/changelog?limit=1");
     }
 
     #[test]
     fn it_should_ask_for_as_many_releases_as_counted() {
-        let counted = Query {
+        let counted = ChangelogArgs {
             count: Some(5),
-            ..query()
+            ..asked()
         };
         assert_eq!(platform_path(&counted), "/api/infra/changelog?limit=5");
     }
 
     #[test]
     fn it_should_ask_for_every_release_with_all() {
-        let all = Query {
+        let all = ChangelogArgs {
             all: true,
-            ..query()
+            ..asked()
         };
         assert_eq!(platform_path(&all), "/api/infra/changelog");
     }
 
     #[test]
     fn it_should_ask_for_one_release_by_its_version() {
-        let one = Query {
-            version: Some("v0.144.0".to_string()),
-            ..query()
+        let one = ChangelogArgs {
+            release: Some("v0.144.0".to_string()),
+            ..asked()
         };
         assert_eq!(
             platform_path(&one),
@@ -304,9 +322,10 @@ mod tests {
 
     #[test]
     fn it_should_keep_only_the_releases_after_a_version() {
-        let kept: Vec<String> = platform_since(
+        let kept: Vec<String> = changelog::newer_than(
             vec![release("0.144.0"), release("0.142.0"), release("0.140.0")],
             "0.142.0",
+            |one| &one.version,
         )
         .into_iter()
         .map(|one| one.version)

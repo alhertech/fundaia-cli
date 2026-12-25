@@ -12,7 +12,7 @@ impl ApiClient {
     pub async fn monitor(&self, project_id: &str, monitor: &str) -> Result<Answer<MonitorPage>> {
         self.get_answer(&format!(
             "/api/infra/projects/{project_id}/monitors/{}",
-            utf8_percent_encode(monitor, NON_ALPHANUMERIC)
+            escaped(monitor)
         ))
         .await
     }
@@ -34,7 +34,7 @@ impl ApiClient {
         self.post_answer(
             &format!(
                 "/api/infra/projects/{project_id}/monitors/{}/ping-address",
-                utf8_percent_encode(monitor, NON_ALPHANUMERIC)
+                escaped(monitor)
             ),
             &serde_json::json!({}),
         )
@@ -51,7 +51,7 @@ impl ApiClient {
             Method::PATCH,
             &format!(
                 "/api/infra/projects/{project_id}/monitors/{}",
-                utf8_percent_encode(monitor, NON_ALPHANUMERIC)
+                escaped(monitor)
             ),
             Some(body),
         )
@@ -61,7 +61,7 @@ impl ApiClient {
     pub async fn delete_monitor(&self, project_id: &str, monitor: &str) -> Result<Removal> {
         self.delete_for(&format!(
             "/api/infra/projects/{project_id}/monitors/{}",
-            utf8_percent_encode(monitor, NON_ALPHANUMERIC)
+            escaped(monitor)
         ))
         .await
     }
@@ -77,7 +77,7 @@ impl ApiClient {
     pub async fn alert(&self, project_id: &str, alert: &str) -> Result<Answer<AlertPage>> {
         self.get_answer(&format!(
             "/api/infra/projects/{project_id}/alerts/{}",
-            utf8_percent_encode(alert, NON_ALPHANUMERIC)
+            escaped(alert)
         ))
         .await
     }
@@ -99,10 +99,7 @@ impl ApiClient {
     ) -> Result<Answer<AlertPage>> {
         self.answer(
             Method::PATCH,
-            &format!(
-                "/api/infra/projects/{project_id}/alerts/{}",
-                utf8_percent_encode(alert, NON_ALPHANUMERIC)
-            ),
+            &format!("/api/infra/projects/{project_id}/alerts/{}", escaped(alert)),
             Some(body),
         )
         .await
@@ -111,7 +108,7 @@ impl ApiClient {
     pub async fn delete_alert(&self, project_id: &str, alert: &str) -> Result<Removal> {
         self.delete_for(&format!(
             "/api/infra/projects/{project_id}/alerts/{}",
-            utf8_percent_encode(alert, NON_ALPHANUMERIC)
+            escaped(alert)
         ))
         .await
     }

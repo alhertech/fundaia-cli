@@ -1,6 +1,6 @@
 use serde::de::IgnoredAny;
 
-use super::team::{encoded, with_query};
+use super::team::with_query;
 use super::*;
 use crate::api::models::invoicing::{
     BillingDetailsAnswer, BillingDetailsChange, BillingDetailsChanged, InvoicesPage, Ledger,
@@ -20,7 +20,7 @@ pub struct LedgerPeriod {
 }
 
 fn workspace_of(workspace_id: &str) -> String {
-    format!("/api/infra/workspaces/{}", encoded(workspace_id))
+    format!("/api/infra/workspaces/{}", escaped(workspace_id))
 }
 
 fn invoices_path(workspace_id: &str, query: &InvoicesQuery<'_>) -> String {
@@ -28,7 +28,7 @@ fn invoices_path(workspace_id: &str, query: &InvoicesQuery<'_>) -> String {
         format!("{}/invoices", workspace_of(workspace_id)),
         &[
             ("limit", query.limit.map(|limit| limit.to_string())),
-            ("cursor", query.cursor.map(encoded)),
+            ("cursor", query.cursor.map(escaped)),
         ],
     )
 }
@@ -37,7 +37,7 @@ fn invoice_email_path(workspace_id: &str, document_id: &str) -> String {
     format!(
         "{}/invoices/{}/email",
         workspace_of(workspace_id),
-        encoded(document_id)
+        escaped(document_id)
     )
 }
 
@@ -56,7 +56,7 @@ fn billing_details_link_email_path(workspace_id: &str) -> String {
 fn billing_details_link_preview_path(workspace_id: &str, to: &str) -> String {
     with_query(
         billing_details_link_email_path(workspace_id),
-        &[("to", Some(encoded(to)))],
+        &[("to", Some(escaped(to)))],
     )
 }
 

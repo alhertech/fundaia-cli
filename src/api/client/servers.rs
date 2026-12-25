@@ -1,3 +1,5 @@
+use serde::de::IgnoredAny;
+
 use super::*;
 
 pub struct NewServer<'a> {
@@ -14,16 +16,13 @@ fn threshold_query(threshold: Option<u32>) -> String {
 }
 
 fn server_path(server: &str) -> String {
-    format!(
-        "/api/infra/servers/{}",
-        utf8_percent_encode(server, NON_ALPHANUMERIC)
-    )
+    format!("/api/infra/servers/{}", escaped(server))
 }
 
 fn placement_path(project_id: &str, environment: &str) -> String {
     format!(
         "/api/infra/projects/{project_id}/environments/{}/server",
-        utf8_percent_encode(environment, NON_ALPHANUMERIC)
+        escaped(environment)
     )
 }
 
@@ -93,14 +92,10 @@ impl ApiClient {
         &self,
         server: &str,
         confirmation: &str,
-    ) -> Result<Answer<RemovedServer>> {
+    ) -> Result<Answer<IgnoredAny>> {
         self.answer(
             Method::DELETE,
-            &format!(
-                "{}?confirm={}",
-                server_path(server),
-                utf8_percent_encode(confirmation, NON_ALPHANUMERIC)
-            ),
+            &format!("{}?confirm={}", server_path(server), escaped(confirmation)),
             None::<&()>,
         )
         .await
@@ -130,11 +125,8 @@ impl ApiClient {
     }
 
     pub async fn environment_move(&self, move_id: &str) -> Result<Answer<MovePage>> {
-        self.get_answer(&format!(
-            "/api/infra/moves/{}",
-            utf8_percent_encode(move_id, NON_ALPHANUMERIC)
-        ))
-        .await
+        self.get_answer(&format!("/api/infra/moves/{}", escaped(move_id)))
+            .await
     }
 
     pub async fn replicas(&self, service_environment_id: &str) -> Result<Answer<ReplicaSet>> {
@@ -190,7 +182,7 @@ impl ApiClient {
         self.get_answer(&format!(
             "{}/metrics?range={}",
             server_path(server),
-            utf8_percent_encode(range, NON_ALPHANUMERIC)
+            escaped(range)
         ))
         .await
     }
@@ -198,7 +190,7 @@ impl ApiClient {
     pub async fn server_bootstrap(&self, user: &str) -> Result<Answer<ServerBootstrap>> {
         self.get_answer(&format!(
             "/api/infra/servers/bootstrap?user={}",
-            utf8_percent_encode(user, NON_ALPHANUMERIC)
+            escaped(user)
         ))
         .await
     }

@@ -6,10 +6,6 @@ pub fn project_status_base(project_id: &str) -> String {
 
 pub const PLATFORM_STATUS_BASE: &str = "/api/infra/platform-status";
 
-fn reference(value: &str) -> String {
-    utf8_percent_encode(value, NON_ALPHANUMERIC).to_string()
-}
-
 impl ApiClient {
     pub async fn status_timeline(&self, base: &str) -> Result<Answer<StatusTimelineAnswer>> {
         self.get_answer(&format!("{base}/incidents")).await
@@ -30,7 +26,7 @@ impl ApiClient {
         body: &serde_json::Value,
     ) -> Result<Answer<StatusIncidentAnswer>> {
         self.post_answer(
-            &format!("{base}/incidents/{}/updates", reference(incident)),
+            &format!("{base}/incidents/{}/updates", escaped(incident)),
             body,
         )
         .await
@@ -43,7 +39,7 @@ impl ApiClient {
         body: &serde_json::Value,
     ) -> Result<Answer<StatusIncidentAnswer>> {
         self.post_answer(
-            &format!("{base}/incidents/{}/resolve", reference(incident)),
+            &format!("{base}/incidents/{}/resolve", escaped(incident)),
             body,
         )
         .await
@@ -56,7 +52,7 @@ impl ApiClient {
     ) -> Result<Answer<StatusIncidentRemoval>> {
         self.answer(
             Method::DELETE,
-            &format!("{base}/incidents/{}", reference(incident)),
+            &format!("{base}/incidents/{}", escaped(incident)),
             None::<&()>,
         )
         .await
@@ -77,7 +73,7 @@ impl ApiClient {
     ) -> Result<Answer<StatusMaintenanceAnswer>> {
         self.answer(
             Method::DELETE,
-            &format!("{base}/maintenance/{}", reference(maintenance)),
+            &format!("{base}/maintenance/{}", escaped(maintenance)),
             None::<&()>,
         )
         .await

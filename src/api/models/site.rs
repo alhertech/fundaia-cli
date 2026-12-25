@@ -1,10 +1,10 @@
 use std::collections::BTreeMap;
 
-use serde::{Deserialize, Serialize};
+use serde::Deserialize;
 
 use super::{AnalyticsEntry, AnalyticsPoint};
 
-#[derive(Debug, Default, Serialize, Deserialize)]
+#[derive(Debug, Default, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SiteAnalytics {
     #[serde(default)]
@@ -23,24 +23,22 @@ pub struct SiteAnalytics {
     pub funnel: SiteFunnel,
 }
 
-#[derive(Debug, Default, Serialize, Deserialize)]
+#[derive(Debug, Default, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SiteMeasuring {
     #[serde(default)]
     pub visits: bool,
     #[serde(default)]
-    pub behaviour: bool,
-    #[serde(default)]
     pub countries: Option<String>,
 }
 
-#[derive(Debug, Serialize, Deserialize)]
+#[derive(Debug, Deserialize)]
 pub struct SiteCountrySource {
     pub text: String,
     pub href: String,
 }
 
-#[derive(Debug, Default, Serialize, Deserialize)]
+#[derive(Debug, Default, Deserialize)]
 pub struct SiteTotals {
     #[serde(default)]
     pub pageviews: u64,
@@ -48,7 +46,7 @@ pub struct SiteTotals {
     pub visitors: u64,
 }
 
-#[derive(Debug, Default, Serialize, Deserialize)]
+#[derive(Debug, Default, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SiteFunnel {
     #[serde(default)]
@@ -59,7 +57,7 @@ pub struct SiteFunnel {
     pub activation: SiteActivation,
 }
 
-#[derive(Debug, Serialize, Deserialize)]
+#[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SiteFunnelStep {
     pub step: String,
@@ -67,11 +65,9 @@ pub struct SiteFunnelStep {
     pub reached: u64,
     #[serde(default)]
     pub of_previous: Option<f64>,
-    #[serde(default)]
-    pub of_sign_ups: Option<f64>,
 }
 
-#[derive(Debug, Default, Serialize, Deserialize)]
+#[derive(Debug, Default, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SiteActivation {
     #[serde(default)]
@@ -82,16 +78,14 @@ pub struct SiteActivation {
     pub share7d: Option<f64>,
 }
 
-#[derive(Debug, Default, Serialize, Deserialize)]
+#[derive(Debug, Default, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SiteExclusion {
     pub user_id: String,
     pub workspaces: u64,
-    pub steps_removed: u64,
-    pub arrival_forgotten: bool,
 }
 
-#[derive(Debug, Default, Serialize, Deserialize)]
+#[derive(Debug, Default, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SiteExclusionAnswer {
     pub exclusion: SiteExclusion,

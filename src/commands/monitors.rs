@@ -4,13 +4,13 @@ use serde_json::{Map, Value};
 
 use crate::api::client::ApiClient;
 use crate::api::models::{Monitor, MonitorPing, PingAddress};
-use crate::commands::read::sparkline;
+use crate::commands::consumption::sparkline;
 use crate::exit;
-use crate::output::{self, Format};
-use crate::render::sanitise;
+use crate::output::Format;
 use crate::render::table::{Cell, Table};
-use crate::render::theme;
-use crate::render::time;
+use crate::render::{sanitise, theme, time};
+
+pub mod cli;
 
 pub struct MonitorDraft<'a> {
     pub project: &'a str,
@@ -471,7 +471,7 @@ pub async fn remove(
 
     let removal = client.delete_monitor(&project.id, &found.id).await?;
     if format.is_json() {
-        output::emit(&removal);
+        format.emit(&removal);
         return Ok(());
     }
 

@@ -1,11 +1,57 @@
 use anyhow::Result;
+use clap::Subcommand;
 use owo_colors::OwoColorize;
 
 use crate::api::client::ApiClient;
 use crate::api::models::{AccountDeletionPreview, AccountWorkspace, NotificationAddress};
 use crate::output::Format;
-use crate::render::sanitise;
-use crate::render::theme;
+use crate::render::{sanitise, theme};
+
+#[derive(Subcommand)]
+pub enum AccountCommand {
+    /// What deleting your account would do, and where to do it.
+    ///
+    /// It deletes nothing, because an account is only deleted from the browser,
+    /// with a fresh passkey or code and its login typed back, never with a
+    /// token. This says whether it can be (an instance owner cannot; the only
+    /// admin of a shared space must name another first), which spaces close
+    /// with it and which ones you leave.
+    Delete,
+
+    /// Where the platform's notices reach you (alerts, the weekly digest and
+    /// the warnings before a space closes).
+    ///
+    /// With no subcommand it says which address they go to. That is your
+    /// account's email, which comes from GitHub, unless you set another one
+    /// here. How you sign in does not change.
+    Notices {
+        #[command(subcommand)]
+        command: Option<NoticesCommand>,
+    },
+}
+
+#[derive(Subcommand)]
+pub enum NoticesCommand {
+    /// Send every notice to this address instead of your account's email.
+    Set {
+        #[arg(value_name = "EMAIL")]
+        address: String,
+    },
+
+    /// Send notices back to your account's email.
+    Clear,
+}
+
+pub async fn run(client: &ApiClient, command: AccountCommand, format: Format) -> Result<()> {
+    match command {
+        AccountCommand::Delete => delete(client, format).await,
+        AccountCommand::Notices { command } => match command {
+            None => notices(client, format).await,
+            Some(NoticesCommand::Set { address }) => set_notices(client, &address, format).await,
+            Some(NoticesCommand::Clear) => clear_notices(client, format).await,
+        },
+    }
+}
 
 fn names(workspaces: &[AccountWorkspace]) -> String {
     workspaces
@@ -150,11 +196,9 @@ mod tests {
     fn it_should_name_the_workspaces_between_quotes() {
         let workspaces = vec![
             AccountWorkspace {
-                id: "wsp_1".to_owned(),
                 name: "Mi espacio".to_owned(),
             },
             AccountWorkspace {
-                id: "wsp_2".to_owned(),
                 name: "Equipo".to_owned(),
             },
         ];

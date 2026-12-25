@@ -64,7 +64,7 @@ impl ApiClient {
     ) -> Result<serde_json::Value> {
         self.delete_for(&format!(
             "/api/infra/services/{service_environment_id}/hooks/{}",
-            utf8_percent_encode(hook, NON_ALPHANUMERIC)
+            escaped(hook)
         ))
         .await
     }

@@ -5,12 +5,8 @@ use crate::api::client::ApiClient;
 use crate::api::models::{FeedDeployment, StatusPageAnswer, StatusPageChange};
 use crate::commands::status;
 use crate::output::Format;
-use crate::render::number;
-use crate::render::pipeline;
-use crate::render::sanitise;
 use crate::render::table::{Cell, Table};
-use crate::render::theme;
-use crate::render::time;
+use crate::render::{number, pipeline, sanitise, theme, time};
 
 pub fn feed_scope(active: bool, failed: bool) -> &'static str {
     match (active, failed) {
@@ -170,7 +166,7 @@ fn health_style(status: &str) -> owo_colors::Style {
     }
 }
 
-fn uptime_word(percent: Option<f64>) -> String {
+pub fn uptime_word(percent: Option<f64>) -> String {
     percent.map_or_else(
         || "sin datos".to_owned(),
         |value| format!("{} %", number::decimal(value, 2)),

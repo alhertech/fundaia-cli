@@ -1,22 +1,16 @@
-use std::io::Read;
-
 use anyhow::{Context, Result};
 use owo_colors::OwoColorize;
 use serde_json::{json, Value};
 
+use self::cli::{CorsArgs, ErrorPageArgs, RulesArgs};
 use crate::api::client::ApiClient;
 use crate::api::models::{GatewayHeader, GatewayRedirect, GatewayRoute, GatewayRulesPage};
 use crate::exit;
 use crate::output::Format;
-use crate::render::sanitise;
 use crate::render::table::{Cell, Table};
-use crate::render::theme;
+use crate::render::{sanitise, theme};
 
-pub struct Trial<'a> {
-    pub url: &'a str,
-    pub method: Option<&'a str>,
-    pub origin: Option<&'a str>,
-}
+pub mod cli;
 
 pub enum RedirectChange<'a> {
     List,
@@ -55,35 +49,17 @@ pub enum RouteChange<'a> {
     },
 }
 
-pub struct CorsRequest<'a> {
-    pub origins: &'a [String],
-    pub methods: &'a [String],
-    pub headers: &'a [String],
-    pub expose: &'a [String],
-    pub credentials: bool,
-    pub max_age: Option<u32>,
-    pub off: bool,
-}
+pub async fn show(client: &ApiClient, args: &RulesArgs, format: Format) -> Result<()> {
+    let (_, service) = client.locate(&args.project, &args.service).await?;
 
-pub struct ErrorPageRequest<'a> {
-    pub page: &'a str,
-    pub file: Option<&'a str>,
-    pub default: bool,
-    pub off: bool,
-}
-
-pub async fn show(
-    client: &ApiClient,
-    project_reference: &str,
-    service_reference: &str,
-    trial: Option<Trial<'_>>,
-    format: Format,
-) -> Result<()> {
-    let (_, service) = client.locate(project_reference, service_reference).await?;
-
-    if let Some(trial) = trial {
+    if let Some(address) = &args.trial {
         let answer = client
-            .preview_gateway_rules(&service.id, trial.url, trial.method, trial.origin)
+            .preview_gateway_rules(
+                &service.id,
+                address,
+                args.method.as_deref(),
+                args.origin.as_deref(),
+            )
             .await?;
         if format.answered_in_json(&answer.raw) {
             return Ok(());
@@ -221,16 +197,10 @@ pub async fn headers(
     Ok(())
 }
 
-pub async fn cors(
-    client: &ApiClient,
-    project_reference: &str,
-    service_reference: &str,
-    request: CorsRequest<'_>,
-    format: Format,
-) -> Result<()> {
-    let (_, service) = client.locate(project_reference, service_reference).await?;
+pub async fn cors(client: &ApiClient, args: &CorsArgs, format: Format) -> Result<()> {
+    let (_, service) = client.locate(&args.project, &args.service).await?;
     let answer = client
-        .update_gateway_rules(&service.id, &cors_change(&request))
+        .update_gateway_rules(&service.id, &cors_change(args))
         .await?;
 
     if format.answered_in_json(&answer.raw) {
@@ -284,19 +254,13 @@ pub async fn routes(
     Ok(())
 }
 
-pub async fn error_page(
-    client: &ApiClient,
-    project_reference: &str,
-    service_reference: &str,
-    request: ErrorPageRequest<'_>,
-    format: Format,
-) -> Result<()> {
-    let html = match request.file {
+pub async fn error_page(client: &ApiClient, args: &ErrorPageArgs, format: Format) -> Result<()> {
+    let html = match args.file.as_deref() {
         Some(path) => Some(read_page(path)?),
         None => None,
     };
-    let change = error_page_change(request.page, html, request.default, request.off)?;
-    let (_, service) = client.locate(project_reference, service_reference).await?;
+    let change = error_page_change(&args.page, html, args.default, args.off)?;
+    let (_, service) = client.locate(&args.project, &args.service).await?;
     let answer = client.update_gateway_rules(&service.id, &change).await?;
 
     if format.answered_in_json(&answer.raw) {
@@ -308,11 +272,7 @@ pub async fn error_page(
 
 fn read_page(path: &str) -> Result<String> {
     if path == "-" {
-        let mut text = String::new();
-        std::io::stdin()
-            .read_to_string(&mut text)
-            .context("no se pudo leer el HTML de la entrada")?;
-        return Ok(text);
+        return crate::input::everything("el HTML");
     }
     std::fs::read_to_string(path).with_context(|| format!("no se pudo leer {path}"))
 }
@@ -397,23 +357,23 @@ pub fn without_route(routes: &[GatewayRoute], prefix: &str) -> Result<Vec<Value>
     Ok(kept)
 }
 
-pub fn cors_change(request: &CorsRequest<'_>) -> Value {
-    if request.off {
+pub fn cors_change(args: &CorsArgs) -> Value {
+    if args.off {
         return json!({ "cors": null });
     }
     let mut cors = serde_json::Map::new();
-    cors.insert("origins".into(), json!(request.origins));
+    cors.insert("origins".into(), json!(&args.origins));
     for (key, values) in [
-        ("methods", request.methods),
-        ("headers", request.headers),
-        ("exposeHeaders", request.expose),
+        ("methods", &args.methods),
+        ("headers", &args.headers),
+        ("exposeHeaders", &args.expose),
     ] {
         if !values.is_empty() {
             cors.insert(key.into(), json!(values));
         }
     }
-    cors.insert("credentials".into(), json!(request.credentials));
-    if let Some(seconds) = request.max_age {
+    cors.insert("credentials".into(), json!(args.credentials));
+    if let Some(seconds) = args.max_age {
         cors.insert("maxAgeSeconds".into(), json!(seconds));
     }
     json!({ "cors": Value::Object(cors) })
@@ -601,7 +561,6 @@ mod tests {
             from: from.to_owned(),
             to: "/nuevo".to_owned(),
             status: 301,
-            kind: "path".to_owned(),
         }
     }
 
@@ -648,31 +607,35 @@ mod tests {
         );
     }
 
-    #[test]
-    fn it_should_send_null_to_turn_cors_off() {
-        let request = CorsRequest {
-            origins: &[],
-            methods: &[],
-            headers: &[],
-            expose: &[],
+    fn cors_of(origins: &[&str]) -> CorsArgs {
+        CorsArgs {
+            project: "tienda".to_owned(),
+            service: "web".to_owned(),
+            origins: origins.iter().map(|origin| (*origin).to_owned()).collect(),
+            methods: Vec::new(),
+            headers: Vec::new(),
+            expose: Vec::new(),
             credentials: false,
             max_age: None,
+            off: false,
+        }
+    }
+
+    #[test]
+    fn it_should_send_null_to_turn_cors_off() {
+        let request = CorsArgs {
             off: true,
+            ..cors_of(&[])
         };
         assert_eq!(cors_change(&request), json!({ "cors": null }));
     }
 
     #[test]
     fn it_should_leave_the_defaults_to_the_server_when_no_methods_are_given() {
-        let origins = ["https://tienda.com".to_owned()];
-        let request = CorsRequest {
-            origins: &origins,
-            methods: &[],
-            headers: &[],
-            expose: &[],
+        let request = CorsArgs {
             credentials: true,
             max_age: Some(60),
-            off: false,
+            ..cors_of(&["https://tienda.com"])
         };
         assert_eq!(
             cors_change(&request),

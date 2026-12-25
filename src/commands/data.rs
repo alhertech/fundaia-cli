@@ -1,14 +1,14 @@
-use std::io::Read;
-
 use anyhow::Result;
 use owo_colors::OwoColorize;
 
 use crate::api::client::ApiClient;
 use crate::api::models::{DataStatus, ExecutionOutcome, QueryOutcome};
 use crate::exit::Refused;
-use crate::output::{self, Format};
+use crate::output::Format;
 use crate::render::table::{truncate, Cell, Table};
 use crate::render::theme;
+
+pub mod cli;
 
 const CELL_WIDTH: usize = 48;
 
@@ -98,7 +98,7 @@ pub async fn query(
         .await?;
 
     if format.is_json() {
-        output::emit(&outcome);
+        format.emit(&outcome);
         return refused_or_ok(outcome.failure.as_deref());
     }
 
@@ -139,7 +139,7 @@ pub async fn run(
         .await?;
 
     if format.is_json() {
-        output::emit(&outcome);
+        format.emit(&outcome);
         return refused_or_ok(outcome.failure.as_deref());
     }
 
@@ -156,9 +156,7 @@ fn statement_from(argument: &str) -> Result<String> {
         return Ok(argument.to_owned());
     }
 
-    let mut read = String::new();
-    std::io::stdin().read_to_string(&mut read)?;
-    Ok(read)
+    crate::input::everything("la sentencia")
 }
 
 fn print_rows(columns: &[String], rows: &[Vec<Option<String>>]) {

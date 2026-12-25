@@ -1,16 +1,17 @@
 use anyhow::{bail, Result};
 use owo_colors::OwoColorize;
 
+use self::cli::{BudgetArgs, CostsArgs, SavingsArgs};
 use crate::api::client::ApiClient;
 use crate::api::models::{
     AlertPreference, BudgetChange, BudgetStatus, CostForecast, CostWindow, Saving,
     SavingApplication, ServiceCostLine,
 };
 use crate::output::Format;
-use crate::render::sanitise;
 use crate::render::table::{Cell, Table};
-use crate::render::theme;
-use crate::render::time;
+use crate::render::{sanitise, theme, time};
+
+pub mod cli;
 
 const MONTHS: [&str; 12] = [
     "ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic",
@@ -176,13 +177,8 @@ fn unbilled_notice() {
     );
 }
 
-pub async fn costs(
-    client: &ApiClient,
-    project: Option<&str>,
-    workspace: Option<&str>,
-    format: Format,
-) -> Result<()> {
-    if let Some(reference) = project {
+pub async fn costs(client: &ApiClient, args: &CostsArgs, format: Format) -> Result<()> {
+    if let Some(reference) = args.project.as_deref() {
         let found = client.find_project(reference).await?;
         let answer = client.project_costs(&found.id).await?;
         if format.answered_in_json(&answer.raw) {
@@ -211,7 +207,7 @@ pub async fn costs(
         return Ok(());
     }
 
-    let found = client.find_workspace(workspace).await?;
+    let found = client.find_workspace(args.workspace.as_deref()).await?;
     let answer = client.workspace_costs(&found.id).await?;
     if format.answered_in_json(&answer.raw) {
         return Ok(());
@@ -227,12 +223,6 @@ pub async fn costs(
     println!();
     service_table(&costs.services, true);
     Ok(())
-}
-
-pub struct BudgetRequest<'a> {
-    pub project: &'a str,
-    pub amount: Option<String>,
-    pub action: Option<String>,
 }
 
 pub fn euros_of_micros(micros: i64) -> String {
@@ -262,9 +252,9 @@ pub fn budget_change(
     }))
 }
 
-pub async fn budget(client: &ApiClient, request: BudgetRequest<'_>, format: Format) -> Result<()> {
-    let project = client.find_project(request.project).await?;
-    let current = if request.amount.is_none() {
+pub async fn budget(client: &ApiClient, args: &BudgetArgs, format: Format) -> Result<()> {
+    let project = client.find_project(&args.project).await?;
+    let current = if args.amount.is_none() {
         Some(client.project_budget(&project.id).await?)
     } else {
         None
@@ -275,8 +265,8 @@ pub async fn budget(client: &ApiClient, request: BudgetRequest<'_>, format: Form
         .map(|budget| budget.budget_micros);
 
     let answer = match budget_change(
-        request.amount.as_deref(),
-        request.action.as_deref(),
+        args.amount.as_deref(),
+        args.action.as_deref(),
         current_micros,
     )? {
         Some(change) => client.set_project_budget(&project.id, &change).await?,
@@ -359,15 +349,6 @@ pub async fn budget(client: &ApiClient, request: BudgetRequest<'_>, format: Form
         table.print_or("");
     }
     Ok(())
-}
-
-pub struct SavingsRequest<'a> {
-    pub project: Option<&'a str>,
-    pub workspace: Option<&'a str>,
-    pub verb: Option<&'a str>,
-    pub id: Option<&'a str>,
-    pub action: Option<&'a str>,
-    pub confirm: Option<&'a str>,
 }
 
 pub fn chosen_action(saving: &Saving, requested: Option<&str>) -> Result<String> {
@@ -461,13 +442,9 @@ fn print_savings(savings: &[Saving], total: i64, with_project: bool) {
     }
 }
 
-pub async fn savings(
-    client: &ApiClient,
-    request: SavingsRequest<'_>,
-    format: Format,
-) -> Result<()> {
-    let Some(reference) = request.project else {
-        let workspace = client.find_workspace(request.workspace).await?;
+pub async fn savings(client: &ApiClient, args: &SavingsArgs, format: Format) -> Result<()> {
+    let Some(reference) = args.project.as_deref() else {
+        let workspace = client.find_workspace(args.workspace.as_deref()).await?;
         let answer = client.workspace_savings(&workspace.id).await?;
         if format.answered_in_json(&answer.raw) {
             return Ok(());
@@ -482,7 +459,7 @@ pub async fn savings(
     };
 
     let project = client.find_project(reference).await?;
-    let Some(verb) = request.verb else {
+    let Some(verb) = args.verb.as_deref() else {
         let answer = client.project_savings(&project.id).await?;
         if format.answered_in_json(&answer.raw) {
             return Ok(());
@@ -500,7 +477,7 @@ pub async fn savings(
         return Ok(());
     };
 
-    let Some(id) = request.id else {
+    let Some(id) = args.id.as_deref() else {
         bail!(
             "Falta la recomendación. Pon su id en fundaia savings {} {verb} <id>",
             project.slug
@@ -510,7 +487,7 @@ pub async fn savings(
     if verb == "dismiss" {
         client.dismiss_saving(&project.id, id).await?;
         if format.is_json() {
-            crate::output::emit(&serde_json::json!({ "dismissed": id }));
+            format.emit(&serde_json::json!({ "dismissed": id }));
         } else {
             println!(
                 "  {} Descartada. No volverá a salir mientras no cambie.",
@@ -528,14 +505,14 @@ pub async fn savings(
             project.slug
         );
     };
-    let action = chosen_action(saving, request.action)?;
+    let action = chosen_action(saving, args.action.as_deref())?;
     let answer = client
         .apply_saving(
             &project.id,
             id,
             &SavingApplication {
                 action,
-                confirm: request.confirm.map(ToOwned::to_owned),
+                confirm: args.confirm.as_deref().map(ToOwned::to_owned),
             },
         )
         .await?;
@@ -622,25 +599,16 @@ pub async fn digest_switch(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::api::models::{SavingAction, SavingEnvironment};
+    use crate::api::models::SavingAction;
 
     fn saving(actions: Vec<SavingAction>) -> Saving {
         Saving {
             id: "environment-idle.env_1".to_owned(),
-            kind: "environment-idle".to_owned(),
-            project_id: "prj_1".to_owned(),
             project_name: None,
-            environment: SavingEnvironment {
-                name: "pr-7".to_owned(),
-                slug: "pr-7".to_owned(),
-                is_default: false,
-            },
-            service: None,
             title: String::new(),
             explanation: String::new(),
             monthly_saving_micros: 0,
             frees_memory_mb: 0,
-            frees_disk_mb: 0,
             actions,
         }
     }
@@ -650,7 +618,6 @@ mod tests {
             kind: kind.to_owned(),
             label: String::new(),
             destroys,
-            confirmation: None,
         }
     }
 

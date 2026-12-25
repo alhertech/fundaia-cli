@@ -8,10 +8,10 @@ use serde_json::{Map, Value};
 use super::shared::{confirmed, done, hint, insert_text, object_of, one_named, removed};
 use crate::api::client::{ApiClient, EmailPage};
 use crate::api::models::email::{ContactImport, EmailAudience, EmailContact};
-use crate::commands::analytics::grouped;
 use crate::commands::team::project_for;
 use crate::exit::Refused;
 use crate::output::Format;
+use crate::render::number::grouped;
 use crate::render::table::{Cell, Table};
 use crate::render::{sanitise, theme, time};
 

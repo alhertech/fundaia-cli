@@ -10,8 +10,8 @@ impl ApiClient {
     ) -> Result<Answer<ServiceAnalytics>> {
         self.get_answer(&format!(
             "/api/infra/projects/{project_id}/services/{}/analytics?range={}{}",
-            utf8_percent_encode(service_id, NON_ALPHANUMERIC),
-            utf8_percent_encode(range, NON_ALPHANUMERIC),
+            escaped(service_id),
+            escaped(range),
             self.environment_query('&')
         ))
         .await
@@ -24,7 +24,7 @@ impl ApiClient {
     ) -> Result<Answer<ProjectAnalytics>> {
         self.get_answer(&format!(
             "/api/infra/projects/{project_id}/analytics?range={}{}",
-            utf8_percent_encode(range, NON_ALPHANUMERIC),
+            escaped(range),
             self.environment_query('&')
         ))
         .await
@@ -33,7 +33,7 @@ impl ApiClient {
     pub async fn site_analytics(&self, range: &str) -> Result<Answer<SiteAnalytics>> {
         self.get_answer(&format!(
             "/api/infra/site-analytics?range={}",
-            utf8_percent_encode(range, NON_ALPHANUMERIC)
+            escaped(range)
         ))
         .await
     }

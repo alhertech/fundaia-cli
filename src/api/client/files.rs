@@ -6,9 +6,7 @@ impl ApiClient {
         service_environment_id: &str,
         path: Option<&str>,
     ) -> Result<Answer<DirectoryListing>> {
-        let query = path.map_or_else(String::new, |path| {
-            format!("?path={}", utf8_percent_encode(path, NON_ALPHANUMERIC))
-        });
+        let query = path.map_or_else(String::new, |path| format!("?path={}", escaped(path)));
         self.get_answer(&format!(
             "/api/infra/services/{service_environment_id}/files{query}"
         ))
@@ -22,7 +20,7 @@ impl ApiClient {
     ) -> Result<Answer<FilePreview>> {
         self.get_answer(&format!(
             "/api/infra/services/{service_environment_id}/files/preview?path={}",
-            utf8_percent_encode(path, NON_ALPHANUMERIC)
+            escaped(path)
         ))
         .await
     }
@@ -38,7 +36,7 @@ impl ApiClient {
                 Method::GET,
                 &format!(
                     "/api/infra/services/{service_environment_id}/files/download?path={}",
-                    utf8_percent_encode(path, NON_ALPHANUMERIC)
+                    escaped(path)
                 ),
                 None::<&()>,
             )

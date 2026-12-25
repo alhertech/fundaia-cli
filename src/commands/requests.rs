@@ -1,37 +1,49 @@
 use anyhow::Result;
+use clap::Args;
 use owo_colors::{OwoColorize, Style};
 
 use crate::api::client::{ApiClient, RequestFilter};
 use crate::api::models::{InspectedRequest, RequestSummary};
-use crate::output::{self, Format};
-use crate::render::sanitise;
-use crate::render::theme;
-use crate::render::time;
+use crate::output;
+use crate::output::Format;
+use crate::render::{sanitise, theme, time};
 
-pub struct RequestQuery<'a> {
-    pub status: Option<&'a str>,
-    pub method: Option<&'a str>,
-    pub path: Option<&'a str>,
+#[derive(Args)]
+pub struct RequestsArgs {
+    pub project: String,
+    pub service: String,
+
+    /// Only one class of status.
+    #[arg(long, value_parser = ["2xx", "3xx", "4xx", "5xx"])]
+    pub status: Option<String>,
+
+    /// Only one HTTP method, such as GET or POST.
+    #[arg(long)]
+    pub method: Option<String>,
+
+    /// Only paths containing this text, case-insensitive.
+    #[arg(long)]
+    pub path: Option<String>,
+
+    /// Follow the requests as they arrive.
+    #[arg(long, short)]
     pub follow: bool,
+
+    /// How many of the newest to show, at most 500.
+    #[arg(long, short = 'n', default_value_t = 50)]
     pub limit: usize,
 }
 
-pub async fn run(
-    client: &ApiClient,
-    project_reference: &str,
-    service_reference: &str,
-    query: RequestQuery<'_>,
-    format: Format,
-) -> Result<()> {
-    let (_, service) = client.locate(project_reference, service_reference).await?;
+pub async fn run(client: &ApiClient, args: &RequestsArgs, format: Format) -> Result<()> {
+    let (_, service) = client.locate(&args.project, &args.service).await?;
     let filter = RequestFilter {
-        status: query.status,
-        method: query.method,
-        path: query.path,
-        limit: Some(query.limit),
+        status: args.status.as_deref(),
+        method: args.method.as_deref(),
+        path: args.path.as_deref(),
+        limit: Some(args.limit),
     };
 
-    if !query.follow {
+    if !args.follow {
         let answer = client.requests(&service.id, filter).await?;
         if format.answered_in_json(&answer.raw) {
             return Ok(());
@@ -42,11 +54,7 @@ pub async fn run(
             println!(
                 "`{}` no ha recibido ninguna petición{} desde que arrancó la plataforma.",
                 sanitise::plain(&service.name),
-                if filtered(&query) {
-                    " que coincida"
-                } else {
-                    ""
-                },
+                if filtered(args) { " que coincida" } else { "" },
             );
             return Ok(());
         }
@@ -72,7 +80,7 @@ pub async fn run(
     client
         .stream_requests(&service.id, filter, |request| {
             if format.is_json() {
-                output::emit(&request);
+                format.emit(&request);
             } else {
                 println!("{}", render_request(&request));
             }
@@ -80,8 +88,10 @@ pub async fn run(
         .await
 }
 
-fn filtered(query: &RequestQuery<'_>) -> bool {
-    query.status.is_some() || query.method.is_some() || query.path.is_some()
+fn filtered(args: &RequestsArgs) -> bool {
+    args.status.as_deref().is_some()
+        || args.method.as_deref().is_some()
+        || args.path.as_deref().is_some()
 }
 
 pub fn render_request(request: &InspectedRequest) -> String {

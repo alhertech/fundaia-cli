@@ -47,7 +47,7 @@ impl ApiClient {
             Method::PATCH,
             &format!(
                 "/api/infra/projects/{project_id}/log-drains/{}",
-                utf8_percent_encode(drain, NON_ALPHANUMERIC)
+                escaped(drain)
             ),
             Some(&drain_body(draft)),
         )
@@ -57,7 +57,7 @@ impl ApiClient {
     pub async fn delete_log_drain(&self, project_id: &str, drain: &str) -> Result<()> {
         self.delete(&format!(
             "/api/infra/projects/{project_id}/log-drains/{}",
-            utf8_percent_encode(drain, NON_ALPHANUMERIC)
+            escaped(drain)
         ))
         .await
     }
@@ -70,7 +70,7 @@ impl ApiClient {
         self.post_answer(
             &format!(
                 "/api/infra/projects/{project_id}/log-drains/{}/test",
-                utf8_percent_encode(drain, NON_ALPHANUMERIC)
+                escaped(drain)
             ),
             &serde_json::json!({}),
         )

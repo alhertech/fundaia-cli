@@ -12,10 +12,10 @@ use super::shared::{
 };
 use crate::api::client::ApiClient;
 use crate::api::models::email::{BroadcastProgress, EmailBroadcast};
-use crate::commands::analytics::grouped;
 use crate::commands::team::project_for;
 use crate::exit::Refused;
 use crate::output::Format;
+use crate::render::number::grouped;
 use crate::render::table::{Cell, Table};
 use crate::render::{sanitise, theme, time};
 
@@ -580,7 +580,6 @@ mod tests {
                     sent: 800,
                     total: 6_000,
                     continues_tomorrow: true,
-                    continues_at: Some("2026-12-11T00:00:00.000Z".to_owned()),
                     continues_at_words: Some("a la 01:00 (hora de Madrid)".to_owned()),
                 }
             ),

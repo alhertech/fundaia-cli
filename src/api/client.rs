@@ -1,4 +1,6 @@
 use std::ops::ControlFlow;
+use std::path::PathBuf;
+use std::sync::Arc;
 use std::time::Duration;
 
 use anyhow::{anyhow, bail, Context, Result};
@@ -9,6 +11,7 @@ use reqwest::{Method, StatusCode};
 use serde::de::DeserializeOwned;
 use serde::Serialize;
 
+use super::foresight::{services_path, Foresight};
 use super::models::*;
 use crate::config::{host_of, normalise_url};
 use crate::exit::Refused;
@@ -85,6 +88,7 @@ pub struct ApiClient {
     environment: Option<String>,
     confirm: Option<String>,
     force: bool,
+    foresight: Arc<Foresight>,
 }
 
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(60);
@@ -129,7 +133,18 @@ impl ApiClient {
             environment: None,
             confirm: None,
             force: false,
+            foresight: Arc::new(Foresight::blind()),
         })
+    }
+
+    pub fn foreseeing(self, foresight: Arc<Foresight>, memory: Option<PathBuf>) -> Self {
+        let client = Self { foresight, ..self };
+        let account = super::foresight::account_key(
+            &client.base,
+            client.token.as_deref().unwrap_or_default(),
+        );
+        client.foresight.begin(&client, memory, &account);
+        client
     }
 
     pub fn with_environment(&self, environment: Option<&str>) -> Self {
@@ -165,10 +180,7 @@ impl ApiClient {
     fn release_query(&self, separator: char) -> String {
         let mut parts = Vec::new();
         if let Some(confirm) = &self.confirm {
-            parts.push(format!(
-                "confirm={}",
-                utf8_percent_encode(confirm, NON_ALPHANUMERIC)
-            ));
+            parts.push(format!("confirm={}", escaped(confirm)));
         }
         if self.force {
             parts.push("force=true".to_owned());
@@ -182,10 +194,7 @@ impl ApiClient {
 
     fn environment_query(&self, separator: char) -> String {
         match &self.environment {
-            Some(name) => format!(
-                "{separator}environment={}",
-                utf8_percent_encode(name, NON_ALPHANUMERIC)
-            ),
+            Some(name) => format!("{separator}environment={}", escaped(name)),
             None => String::new(),
         }
     }
@@ -199,6 +208,10 @@ impl ApiClient {
 
     pub fn base(&self) -> &str {
         &self.base
+    }
+
+    pub fn address(&self, path: &str) -> String {
+        format!("{}{path}", self.base.trim_end_matches('/'))
     }
 
     pub async fn get<T: DeserializeOwned>(&self, path: &str) -> Result<T> {
@@ -296,6 +309,25 @@ impl ApiClient {
         path: &str,
         body: Option<&B>,
     ) -> Result<serde_json::Value> {
+        if method == Method::GET && body.is_none() {
+            if let Some(foreseen) = self.foresight.take(path).await {
+                return foreseen;
+            }
+            return self.fetch(path).await;
+        }
+        self.exchange(method, path, body).await
+    }
+
+    pub async fn fetch(&self, path: &str) -> Result<serde_json::Value> {
+        self.exchange(Method::GET, path, None::<&()>).await
+    }
+
+    async fn exchange<B: Serialize>(
+        &self,
+        method: Method,
+        path: &str,
+        body: Option<&B>,
+    ) -> Result<serde_json::Value> {
         let response = self.request(method, path, body).send().await?;
         let text = Self::check(response).await?;
 
@@ -327,6 +359,9 @@ impl ApiClient {
         path: &str,
         body: Option<&B>,
     ) -> reqwest::RequestBuilder {
+        if method != Method::GET {
+            self.foresight.forget();
+        }
         let mut builder = self.http.request(method, format!("{}{path}", self.base));
 
         if let Some(token) = &self.token {
@@ -422,6 +457,10 @@ fn read<T: DeserializeOwned>(raw: serde_json::Value, path: &str) -> Result<T> {
 
 fn unreadable_answer_words(path: &str) -> String {
     format!("could not read the answer from {path}")
+}
+
+pub fn escaped(text: &str) -> String {
+    utf8_percent_encode(text, NON_ALPHANUMERIC).to_string()
 }
 
 trait Named {

@@ -5,11 +5,13 @@ use serde_json::{Map, Value};
 use crate::api::client::{ApiClient, ChatPageQuery};
 use crate::api::models::{ChatChannel, ChatMessage, ChatReaction, TeamPerson};
 use crate::commands::forum::replies_word;
-use crate::commands::team::{address, counted, person_name, project_for, text_of};
+use crate::commands::team::{counted, person_name, project_for, text_of};
 use crate::exit::Refused;
 use crate::output::Format;
 use crate::render::table::{Cell, Table};
 use crate::render::{markdown, sanitise, theme, time};
+
+pub mod cli;
 
 const DEFAULT_CHANNEL: &str = "general";
 
@@ -752,7 +754,7 @@ fn print_channel(client: &ApiClient, verb: &str, channel: &ChatChannel) {
         sanitise::plain(&channel.name).style(theme::strong()),
         announces_word(&channel.announces),
     );
-    println!("  {}", address(client, &channel.path).style(theme::muted()));
+    println!("  {}", client.address(&channel.path).style(theme::muted()));
 }
 
 pub async fn add_channel(

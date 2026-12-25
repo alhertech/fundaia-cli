@@ -1,3 +1,5 @@
+use serde::de::IgnoredAny;
+
 use super::*;
 
 #[derive(Debug, Clone, PartialEq)]
@@ -98,10 +100,10 @@ impl ApiClient {
         self.get_answer("/api/infra/assistant/conversations").await
     }
 
-    pub async fn assistant_conversation(&self, id: &str) -> Result<Answer<AssistantDetail>> {
+    pub async fn assistant_conversation(&self, id: &str) -> Result<Answer<IgnoredAny>> {
         self.get_answer(&format!(
             "/api/infra/assistant/conversations/{}",
-            utf8_percent_encode(id, NON_ALPHANUMERIC)
+            escaped(id)
         ))
         .await
     }
@@ -133,7 +135,7 @@ impl ApiClient {
         self.post_events(
             &format!(
                 "/api/infra/assistant/conversations/{}/messages",
-                utf8_percent_encode(conversation_id, NON_ALPHANUMERIC)
+                escaped(conversation_id)
             ),
             &serde_json::json!({ "text": text }),
             on_event,
@@ -151,8 +153,8 @@ impl ApiClient {
         self.post_events(
             &format!(
                 "/api/infra/assistant/conversations/{}/proposals/{}/{}",
-                utf8_percent_encode(conversation_id, NON_ALPHANUMERIC),
-                utf8_percent_encode(proposal_id, NON_ALPHANUMERIC),
+                escaped(conversation_id),
+                escaped(proposal_id),
                 if confirm { "confirm" } else { "dismiss" }
             ),
             &serde_json::json!({}),
@@ -167,15 +169,9 @@ impl ApiClient {
         kinds: &[String],
         limit: Option<u32>,
     ) -> Result<Answer<SearchPage>> {
-        let mut path = format!(
-            "/api/infra/search?q={}",
-            utf8_percent_encode(query, NON_ALPHANUMERIC)
-        );
+        let mut path = format!("/api/infra/search?q={}", escaped(query));
         if !kinds.is_empty() {
-            path.push_str(&format!(
-                "&kind={}",
-                utf8_percent_encode(&kinds.join(","), NON_ALPHANUMERIC)
-            ));
+            path.push_str(&format!("&kind={}", escaped(&kinds.join(","))));
         }
         if let Some(limit) = limit {
             path.push_str(&format!("&limit={limit}"));

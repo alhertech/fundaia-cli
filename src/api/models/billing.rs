@@ -1,10 +1,9 @@
 pub use fundaia_contract::plans::{CustomPlan, CustomPlanStatus, CustomPlansPage};
 use serde::{Deserialize, Serialize};
 
-#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Plan {
-    pub key: String,
     pub name: String,
     #[serde(default)]
     pub monthly_cents: u64,
@@ -18,13 +17,9 @@ pub struct Plan {
     pub replicas_per_service: Option<u64>,
     #[serde(default)]
     pub volume_mb_ceiling: Option<u64>,
-    #[serde(default)]
-    pub self_serve: bool,
-    #[serde(default)]
-    pub custom_plan_id: Option<String>,
 }
 
-#[derive(Debug, Default, Serialize, Deserialize)]
+#[derive(Debug, Default, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct UnitPrices {
     pub version: u32,
@@ -34,7 +29,7 @@ pub struct UnitPrices {
     pub egress_micros_per_gib: i64,
 }
 
-#[derive(Debug, Default, Serialize, Deserialize)]
+#[derive(Debug, Default, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PlanCatalogue {
     #[serde(default)]
@@ -51,7 +46,7 @@ fn seats_are_open() -> bool {
     true
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum BillingStanding {
     #[default]
@@ -63,7 +58,7 @@ pub enum BillingStanding {
     Unknown,
 }
 
-#[derive(Debug, Default, Serialize, Deserialize)]
+#[derive(Debug, Default, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct ServiceUsage {
     pub service_environment_id: String,
@@ -75,7 +70,7 @@ pub struct ServiceUsage {
     pub egress_bytes: u64,
 }
 
-#[derive(Debug, Default, Serialize, Deserialize)]
+#[derive(Debug, Default, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct StorageUsage {
     pub committed_mb: u64,
@@ -83,7 +78,7 @@ pub struct StorageUsage {
     pub ceiling_mb: Option<u64>,
 }
 
-#[derive(Debug, Default, Serialize, Deserialize)]
+#[derive(Debug, Default, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct WorkspaceBilling {
     pub workspace_id: String,

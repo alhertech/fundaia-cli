@@ -6,11 +6,11 @@ use owo_colors::OwoColorize;
 use crate::api::client::{ApiClient, TaskDraft};
 use crate::api::models::{ScheduledTask, TaskRun};
 use crate::exit;
-use crate::output::{self, Format};
-use crate::render::sanitise;
+use crate::output::Format;
 use crate::render::table::{Cell, Table};
-use crate::render::theme;
-use crate::render::time;
+use crate::render::{sanitise, theme, time};
+
+pub mod cli;
 
 const WAIT_LIMIT: Duration = Duration::from_secs(16 * 60);
 const POLL_EVERY: Duration = Duration::from_secs(1);
@@ -140,7 +140,7 @@ pub async fn remove(
     client.delete_task(&task.id).await?;
 
     if format.is_json() {
-        output::emit(&serde_json::json!({ "deleted": task.id, "name": task.name }));
+        format.emit(&serde_json::json!({ "deleted": task.id, "name": task.name }));
         return Ok(());
     }
     println!(

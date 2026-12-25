@@ -3,10 +3,8 @@ use owo_colors::OwoColorize;
 
 use crate::api::client::ApiClient;
 use crate::output::Format;
-use crate::render::sanitise;
 use crate::render::table::{Cell, Table};
-use crate::render::theme;
-use crate::render::time;
+use crate::render::{sanitise, theme, time};
 
 pub async fn run(
     client: &ApiClient,

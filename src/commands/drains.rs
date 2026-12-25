@@ -3,13 +3,14 @@ use owo_colors::OwoColorize;
 
 use crate::api::client::{ApiClient, DrainDraft};
 use crate::api::models::{LogDrain, LogDrainDelivery};
-use crate::commands::analytics::grouped;
+use crate::commands::webhooks::shell_word;
 use crate::exit;
 use crate::output::Format;
-use crate::render::sanitise;
+use crate::render::number::grouped;
 use crate::render::table::{Cell, Table};
-use crate::render::theme;
-use crate::render::time;
+use crate::render::{sanitise, theme, time};
+
+pub mod cli;
 
 pub const KINDS: [&str; 6] = ["http", "betterstack", "axiom", "datadog", "loki", "otlp"];
 
@@ -192,7 +193,7 @@ pub async fn remove(
     client.delete_log_drain(&project.id, drain).await?;
 
     if format.is_json() {
-        crate::output::emit(&serde_json::json!({ "removed": drain }));
+        format.emit(&serde_json::json!({ "removed": drain }));
         return Ok(());
     }
 
@@ -261,17 +262,6 @@ fn last_delivery(drain: &LogDrain) -> String {
     match &drain.last_delivered_at {
         None => "nunca".to_owned(),
         Some(at) => time::relative_time(at).unwrap_or_else(|| at.clone()),
-    }
-}
-
-fn shell_word(name: &str) -> String {
-    if name
-        .chars()
-        .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_' || c == '.')
-    {
-        name.to_owned()
-    } else {
-        format!("'{}'", name.replace('\'', "'\\''"))
     }
 }
 

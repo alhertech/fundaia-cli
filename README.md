@@ -48,6 +48,7 @@ fundaia logs shop api -f
 
 fundaia attention                       # what is broken, everywhere, worst first
 fundaia diagnose shop api               # findings, each with the next step
+fundaia diagnose shop api --evidence    # and the log, deployments, incidents and usage behind them
 fundaia grep shop ECONNREFUSED          # a text in every service's log
 fundaia fix deployment shop api         # Claude Code fixes the newest failed deployment
 ```
@@ -61,8 +62,15 @@ guess.
   `logs -f` and `watch` print one object per line; `deploy --json` waits and prints one result.
   The diagnosis commands (`attention`, `health`, `diagnose`, `grep`, `deps`, `compare`, `probe`,
   `security`…) print the same object the matching MCP tool returns.
+- `--fields number,status` keeps only those fields of the answer, and implies `--json`.
+- Lists are cut by default (`history` 15, `incidents` 25, `logs --json` 100 lines). A cut answer says
+  so in one object on stderr, `{"notice":{"message","shown","more"}}`; stdout stays the plain answer.
 - A failure is one object on stderr: `{"error":{"code","message","exit","retryable",…}}`, with the
-  server's error code. Colour is off in JSON mode.
+  server's error code. Arguments that do not parse add `usage` and, when the CLI can tell what was
+  meant, `suggestion` with the corrected command (values that may be secret read `OCULTO`). Colour is
+  off in JSON mode.
+- Nothing waits for a person: a command that reads stdin gives up after 30 seconds of silence when
+  there is no terminal.
 - The exit code is the class, and the numbers never move:
 
   | Exit | Meaning | Retryable |
@@ -81,7 +89,8 @@ guess.
   | 11 | the deployment failed | no |
 
 - `fundaia schema --json` describes every command, argument and exit code, and whether a command
-  `reads`, `writes`, `starts`, `destroys` or is `local`. `fundaia guide` prints the platform's
+  `reads`, `writes`, `starts`, `destroys` or is `local`. `fundaia schema logs --json` describes one, and
+  `fundaia schema --brief --json` lists them all in one line each. `fundaia guide` prints the platform's
   briefing for agents (`AGENT.md`, the same truths the instance serves at `/agent.md`). Both work
   offline.
 - Completions: `fundaia completions bash|zsh|fish`.

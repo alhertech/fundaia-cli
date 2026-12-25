@@ -3,7 +3,6 @@ use serde::{Deserialize, Serialize};
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct DatabaseUpdates {
-    pub engine: String,
     pub current: CurrentVersion,
     #[serde(default)]
     pub available: Vec<Offer>,
@@ -62,30 +61,11 @@ pub struct Estimate {
     pub total_seconds: u64,
     pub downtime_seconds: u64,
     #[serde(default)]
-    pub data_bytes: u64,
-    pub basis: EstimateBasis,
-    #[serde(default)]
-    pub consumers: Vec<Consumer>,
-    #[serde(default)]
     pub required_free_bytes: u64,
     #[serde(default)]
     pub free_bytes: Option<u64>,
     #[serde(default)]
     pub fits: Option<bool>,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
-#[serde(rename_all = "lowercase")]
-pub enum EstimateBasis {
-    Default,
-    Measured,
-}
-
-#[derive(Debug, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct Consumer {
-    pub service_environment_id: String,
-    pub name: String,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -113,8 +93,6 @@ impl UpgradeTarget {
 #[serde(rename_all = "camelCase")]
 pub struct Upgrade {
     pub id: String,
-    #[serde(default)]
-    pub service_environment_id: String,
     pub kind: UpgradeKind,
     #[serde(default)]
     pub from_version: Option<String>,
@@ -125,7 +103,6 @@ pub struct Upgrade {
     pub phase: Option<String>,
     #[serde(default)]
     pub phases: Vec<UpgradePhase>,
-    pub estimate: UpgradeEstimate,
     pub started_at: String,
     #[serde(default)]
     pub finished_at: Option<String>,
@@ -133,8 +110,6 @@ pub struct Upgrade {
     pub error: Option<String>,
     #[serde(default)]
     pub rollback_available_until: Option<String>,
-    #[serde(default)]
-    pub started_by: Option<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
@@ -190,13 +165,6 @@ pub enum PhaseStatus {
     Undone,
     #[serde(other)]
     Unknown,
-}
-
-#[derive(Debug, Clone, Copy, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct UpgradeEstimate {
-    pub total_seconds: u64,
-    pub downtime_seconds: u64,
 }
 
 #[cfg(test)]

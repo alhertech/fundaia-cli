@@ -1,12 +1,92 @@
 use anyhow::Result;
+use clap::Subcommand;
 use owo_colors::OwoColorize;
 
 use crate::api::client::ApiClient;
 use crate::api::models::Variable;
+use crate::commands::flags::ProtectedFlag;
 use crate::output::Format;
-use crate::render::sanitise;
 use crate::render::table::{Cell, Table};
-use crate::render::theme;
+use crate::render::{sanitise, theme};
+
+#[derive(Subcommand)]
+pub enum SharedCommand {
+    /// Every environment's, and `--env`'s own.
+    List { project: String },
+
+    /// Share one. Every environment gets it unless `--env-only`.
+    Set {
+        project: String,
+        key: String,
+        value: String,
+
+        /// Store it encrypted, and never show it again.
+        #[arg(long)]
+        secret: bool,
+
+        /// Only `--env`'s environment (or the default one) gets it.
+        #[arg(long = "env-only")]
+        env_only: bool,
+
+        #[command(flatten)]
+        protected: ProtectedFlag,
+    },
+
+    /// Stop sharing one.
+    Unset {
+        project: String,
+        key: String,
+
+        /// Remove the environment's own, not every environment's.
+        #[arg(long = "env-only")]
+        env_only: bool,
+
+        #[command(flatten)]
+        protected: ProtectedFlag,
+    },
+}
+
+pub async fn run(client: &ApiClient, command: SharedCommand, format: Format) -> Result<()> {
+    match command {
+        SharedCommand::List { project } => list(client, &project, format).await,
+        SharedCommand::Set {
+            project,
+            key,
+            value,
+            secret,
+            env_only,
+            protected,
+        } => {
+            set(
+                &protected.applied_to(client),
+                SetRequest {
+                    project: &project,
+                    key: &key,
+                    value: &value,
+                    secret,
+                    environment_only: env_only,
+                },
+                format,
+            )
+            .await
+        }
+        SharedCommand::Unset {
+            project,
+            key,
+            env_only,
+            protected,
+        } => {
+            unset(
+                &protected.applied_to(client),
+                &project,
+                &key,
+                env_only,
+                format,
+            )
+            .await
+        }
+    }
+}
 
 pub async fn list(client: &ApiClient, project_reference: &str, format: Format) -> Result<()> {
     let project = client.find_project(project_reference).await?;
@@ -29,7 +109,7 @@ pub async fn list(client: &ApiClient, project_reference: &str, format: Format) -
         "`{}` no comparte variables. fundaia shared set {} CLAVE valor",
         project.name, project.slug
     ));
-    crate::commands::read::print_notice(page.notice.as_deref());
+    crate::commands::variables::print_notice(page.notice.as_deref());
     Ok(())
 }
 

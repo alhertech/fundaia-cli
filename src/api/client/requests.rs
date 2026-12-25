@@ -17,10 +17,7 @@ impl RequestFilter<'_> {
             ("path", self.path),
         ] {
             if let Some(value) = value.map(str::trim).filter(|value| !value.is_empty()) {
-                pairs.push(format!(
-                    "{name}={}",
-                    utf8_percent_encode(value, NON_ALPHANUMERIC)
-                ));
+                pairs.push(format!("{name}={}", escaped(value)));
             }
         }
         if let Some(limit) = self.limit {

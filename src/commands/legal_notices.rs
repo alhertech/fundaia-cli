@@ -1,14 +1,12 @@
 use anyhow::{Context, Result};
 use clap::{Args, Subcommand};
 use owo_colors::OwoColorize;
-use percent_encoding::{utf8_percent_encode, NON_ALPHANUMERIC};
 use serde_json::{json, Value};
 
-use crate::api::client::ApiClient;
+use crate::api::client::{escaped, ApiClient};
 use crate::output::Format;
-use crate::render::sanitise;
 use crate::render::table::{Cell, Table};
-use crate::render::theme;
+use crate::render::{sanitise, theme};
 
 const BASE: &str = "/api/infra/legal-notices";
 
@@ -184,12 +182,8 @@ struct Audience {
     invoices: String,
 }
 
-fn reference(value: &str) -> String {
-    utf8_percent_encode(value, NON_ALPHANUMERIC).to_string()
-}
-
 fn notice_path(notice: &str) -> String {
-    format!("{BASE}/{}", reference(notice))
+    format!("{BASE}/{}", escaped(notice))
 }
 
 fn read_file(path: &str) -> Result<Value> {
@@ -445,7 +439,7 @@ pub async fn run(client: &ApiClient, args: LegalNoticesArgs, format: Format) -> 
                 .delete(&format!(
                     "{}?confirm={}",
                     notice_path(&notice),
-                    reference(&confirm)
+                    escaped(&confirm)
                 ))
                 .await?;
             if format.answered_in_json(&json!({ "deleted": notice })) {
@@ -484,9 +478,9 @@ pub async fn run(client: &ApiClient, args: LegalNoticesArgs, format: Format) -> 
                 .get_answer::<Value>(&format!(
                     "{}/preview?party={}&language={}&invoices={}",
                     notice_path(&notice),
-                    reference(&audience.party),
-                    reference(&audience.language),
-                    reference(&audience.invoices)
+                    escaped(&audience.party),
+                    escaped(&audience.language),
+                    escaped(&audience.invoices)
                 ))
                 .await?;
             if format.answered_in_json(&answer.raw) {
@@ -573,7 +567,7 @@ pub async fn run(client: &ApiClient, args: LegalNoticesArgs, format: Format) -> 
                     &format!(
                         "{}/deliveries/{}/retry",
                         notice_path(&notice),
-                        reference(&workspace)
+                        escaped(&workspace)
                     ),
                     &json!({}),
                 )

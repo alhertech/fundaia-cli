@@ -3,7 +3,7 @@ use std::time::Duration;
 use crate::api::models::database_updates::{
     CurrentVersion, Estimate, PhaseStatus, UpdateKind, UpgradeKind, UpgradePhase, UpgradeStatus,
 };
-use crate::commands::read::human_size;
+use crate::render::number::human_size;
 use crate::render::sanitise;
 
 pub fn approximately(seconds: u64) -> String {
@@ -110,21 +110,11 @@ fn capitalised(text: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::api::models::database_updates::{Consumer, EstimateBasis};
 
-    fn estimate(total: u64, downtime: u64, consumers: &[&str]) -> Estimate {
+    fn estimate(total: u64, downtime: u64) -> Estimate {
         Estimate {
             total_seconds: total,
             downtime_seconds: downtime,
-            data_bytes: 471_859_200,
-            basis: EstimateBasis::Default,
-            consumers: consumers
-                .iter()
-                .map(|name| Consumer {
-                    service_environment_id: format!("sve_{name}"),
-                    name: (*name).to_owned(),
-                })
-                .collect(),
             required_free_bytes: 1_179_648_000,
             free_bytes: Some(399_431_958_528),
             fits: Some(true),
@@ -136,7 +126,7 @@ mod tests {
         let unmeasured = Estimate {
             free_bytes: None,
             fits: None,
-            ..estimate(45, 2, &[])
+            ..estimate(45, 2)
         };
         assert_eq!(disk_warning(&unmeasured), None);
     }
@@ -164,7 +154,7 @@ mod tests {
     #[test]
     fn it_should_say_how_long_queries_wait_and_that_no_connection_is_cut() {
         assert_eq!(
-            estimate_sentence(&estimate(140, 3, &["web", "api"])),
+            estimate_sentence(&estimate(140, 3)),
             "Unos 2 min en total; las consultas esperan unos 3 s, sin cortar ninguna conexión."
         );
     }
@@ -172,7 +162,7 @@ mod tests {
     #[test]
     fn it_should_say_an_upgrade_without_a_pause_pauses_nothing() {
         assert_eq!(
-            estimate_sentence(&estimate(20, 0, &[])),
+            estimate_sentence(&estimate(20, 0)),
             "Unos 20 s en total, sin pausar ninguna consulta."
         );
     }
@@ -199,7 +189,7 @@ mod tests {
 
     #[test]
     fn it_should_warn_when_the_copy_does_not_fit_on_the_disk() {
-        let mut tight = estimate(140, 120, &["web"]);
+        let mut tight = estimate(140, 120);
         tight.fits = Some(false);
         tight.free_bytes = Some(400 * 1024 * 1024);
         assert_eq!(
@@ -210,7 +200,7 @@ mod tests {
 
     #[test]
     fn it_should_not_warn_when_the_copy_fits() {
-        assert!(disk_warning(&estimate(140, 120, &["web"])).is_none());
+        assert!(disk_warning(&estimate(140, 120)).is_none());
     }
 
     #[test]

@@ -2,10 +2,13 @@ use clap::{Arg, ArgAction, Command};
 use owo_colors::OwoColorize;
 use serde::Serialize;
 
-use crate::exit::Exit;
+use crate::exit::{Exit, Refused};
 use crate::output::Format;
 use crate::render::table::{Cell, Table};
 use crate::render::theme;
+use crate::usage;
+
+pub mod cli;
 
 #[derive(Serialize)]
 struct Schema {
@@ -16,6 +19,29 @@ struct Schema {
     effects: Vec<Effect>,
     exits: Vec<ExitClass>,
     globals: Vec<Argument>,
+    commands: Vec<CommandEntry>,
+}
+
+#[derive(Serialize)]
+struct Index {
+    tool: &'static str,
+    version: &'static str,
+    more: &'static str,
+    commands: Vec<Line>,
+}
+
+#[derive(Serialize)]
+struct Line {
+    usage: String,
+    about: String,
+    effect: &'static str,
+}
+
+#[derive(Serialize)]
+struct Part {
+    tool: &'static str,
+    version: &'static str,
+    globals: Vec<String>,
     commands: Vec<CommandEntry>,
 }
 
@@ -76,6 +102,8 @@ struct Argument {
     #[serde(skip_serializing_if = "Option::is_none")]
     help: Option<String>,
 }
+
+const ONLY_IN_GLOBALS: &str = "fields";
 
 const EFFECTS: &[(&str, &str)] = &[
     (
@@ -565,15 +593,204 @@ const EFFECT_OF: &[(&str, &str)] = &[
     ("env unprotect", "writes"),
 ];
 
-pub fn run(root: &Command, format: Format) -> anyhow::Result<()> {
-    let schema = describe(root);
-
-    if format.answered_in_json(&schema) {
+pub fn run(root: &Command, words: &[String], brief: bool, format: Format) -> anyhow::Result<()> {
+    if words.is_empty() && !brief {
+        let schema = describe(root);
+        if !format.answered_in_json(&schema) {
+            draw(&schema);
+        }
         return Ok(());
     }
 
-    draw(&schema);
+    let (command, path) = find(root, words)?;
+    let globals = names_of_globals(root);
+    if brief {
+        let index = Index {
+            tool: "fundaia",
+            version: env!("CARGO_PKG_VERSION"),
+            more: "`fundaia schema <comando>` trae los argumentos de uno. Un asterisco marca lo que borra o sobrescribe.",
+            commands: lines_under(command, &path, &globals),
+        };
+        if !format.answered_in_json(&index) {
+            print_lines(&index.commands);
+        }
+        return Ok(());
+    }
+
+    let part = Part {
+        tool: "fundaia",
+        version: env!("CARGO_PKG_VERSION"),
+        globals: globals.iter().map(|name| format!("--{name}")).collect(),
+        commands: entries_of(command, &path, &globals),
+    };
+    if !format.answered_in_json(&part) {
+        print_part(&part);
+    }
     Ok(())
+}
+
+fn find<'a>(root: &'a Command, words: &[String]) -> anyhow::Result<(&'a Command, String)> {
+    let mut current = root;
+    let mut path = Vec::new();
+    for word in words.iter().flat_map(|word| word.split_whitespace()) {
+        current = current.find_subcommand(word).ok_or_else(|| {
+            Refused::not_found(format!(
+                "`fundaia {}` no es un comando. `fundaia schema --brief` los lista",
+                [&path.join(" "), word].join(" ").trim()
+            ))
+        })?;
+        path.push(current.get_name());
+    }
+    Ok((current, path.join(" ")))
+}
+
+fn names_of_globals(root: &Command) -> Vec<String> {
+    root.get_arguments()
+        .filter(|argument| worth_publishing(argument))
+        .filter_map(|argument| argument.get_long().map(ToOwned::to_owned))
+        .collect()
+}
+
+fn entries_of(command: &Command, path: &str, globals: &[String]) -> Vec<CommandEntry> {
+    let mut entries = Vec::new();
+    if !path.is_empty() {
+        entries.push(entry_of(command, path));
+    }
+    collect(command, path, &mut entries);
+    for entry in &mut entries {
+        entry.arguments.retain(|argument| {
+            !argument
+                .long
+                .as_ref()
+                .is_some_and(|long| globals.contains(long))
+        });
+    }
+    entries
+}
+
+fn lines_under(command: &Command, path: &str, globals: &[String]) -> Vec<Line> {
+    let children: Vec<&Command> = command
+        .get_subcommands()
+        .filter(|child| child.get_name() != "help")
+        .collect();
+    if children.is_empty() {
+        return vec![line_of(&entry_of(command, path), globals)];
+    }
+    children
+        .into_iter()
+        .map(|child| line_of(&entry_of(child, &below(path, child)), globals))
+        .collect()
+}
+
+fn line_of(entry: &CommandEntry, globals: &[String]) -> Line {
+    Line {
+        usage: shape_of(entry, globals),
+        about: first_sentence(&entry.about),
+        effect: strongest_under(entry),
+    }
+}
+
+fn strongest_under(entry: &CommandEntry) -> &'static str {
+    ["destroys", "starts", "writes"]
+        .into_iter()
+        .find(|effect| {
+            entry.effect == *effect
+                || entry
+                    .subcommands
+                    .iter()
+                    .any(|child| !child.ends_with(" help") && effect_of(child) == *effect)
+        })
+        .unwrap_or(entry.effect)
+}
+
+fn shape_of(entry: &CommandEntry, globals: &[String]) -> String {
+    let children: Vec<String> = entry
+        .subcommands
+        .iter()
+        .filter(|child| !child.ends_with(" help"))
+        .map(|child| {
+            let name = child.rsplit(' ').next().unwrap_or_default();
+            let mark = if effect_of(child) == "destroys" {
+                "*"
+            } else {
+                ""
+            };
+            format!("{name}{mark}")
+        })
+        .collect();
+    let mut words = vec![entry.path.clone()];
+    if !children.is_empty() {
+        let whole = entry
+            .arguments
+            .iter()
+            .filter(|argument| argument.kind == "positional")
+            .map(|argument| format!("[{}]", argument.name));
+        words.extend(whole);
+        words.push(children.join("|"));
+        return words.join(" ");
+    }
+    words.extend(
+        entry
+            .arguments
+            .iter()
+            .filter(|argument| {
+                !argument
+                    .long
+                    .as_ref()
+                    .is_some_and(|long| globals.contains(long))
+            })
+            .map(|argument| match (argument.kind, argument.long.as_deref()) {
+                ("positional", _) if argument.required => format!("<{}>", argument.name),
+                (_, Some(long)) if argument.required => format!("--{long}"),
+                (_, Some(long)) => format!("[--{long}]"),
+                _ => format!("[{}]", argument.name),
+            }),
+    );
+    words.join(" ")
+}
+
+fn first_sentence(about: &str) -> String {
+    about
+        .split(". ")
+        .next()
+        .unwrap_or_default()
+        .trim_end_matches('.')
+        .to_owned()
+}
+
+fn print_lines(lines: &[Line]) {
+    for line in lines {
+        println!(
+            "  {} {}",
+            line.usage.style(theme::strong()),
+            line.effect.style(effect_style(line.effect))
+        );
+        println!("      {}", line.about.style(theme::muted()));
+    }
+}
+
+fn print_part(part: &Part) {
+    for entry in &part.commands {
+        println!();
+        println!(
+            "  {} {}",
+            shape_of(entry, &[]).style(theme::strong()),
+            entry.effect.style(effect_style(entry.effect))
+        );
+        println!("  {}", entry.about.style(theme::muted()));
+        for argument in &entry.arguments {
+            let name = argument.long.as_ref().map_or_else(
+                || format!("<{}>", argument.name),
+                |long| format!("--{long}"),
+            );
+            println!("    {name:<20} {}", argument.help.as_deref().unwrap_or(""));
+        }
+    }
+    println!();
+}
+
+fn below(path: &str, child: &Command) -> String {
+    [path, child.get_name()].join(" ").trim().to_owned()
 }
 
 fn describe(root: &Command) -> Schema {
@@ -591,9 +808,9 @@ fn describe(root: &Command) -> Schema {
             flag: "--json",
             environment: "FUNDAIA_JSON=1",
             answers:
-                "One compact JSON value on stdout, on one line. On a stream (logs, watch) one object per line, as they arrive. A write confirms by its exit code and prints nothing.",
+                "One compact JSON value on stdout, on one line. On a stream (logs, watch) one object per line, as they arrive. A write confirms by its exit code and prints nothing. An answer cut by its limit says so in one object on stderr: { notice: { message, shown, more } }.",
             failures:
-                "One object on stderr: { error: { code, message, exit, retryable, causes?, hint? } }. `code` is the platform's own, `exit` is the number the process leaves.",
+                "One object on stderr: { error: { code, message, exit, retryable, causes?, hint?, suggestion? } }. `code` is the platform's own, `exit` is the number the process leaves.",
         },
         effects: EFFECTS
             .iter()
@@ -608,6 +825,13 @@ fn describe(root: &Command) -> Schema {
                 retryable: exit.retryable(),
                 hint: crate::exit::hint(exit),
             })
+            .chain([ExitClass {
+                code: usage::EXIT,
+                name: "usage",
+                means: usage::MEANING,
+                retryable: false,
+                hint: Some(usage::HINT),
+            }])
             .collect(),
         globals: root
             .get_arguments()
@@ -624,36 +848,34 @@ fn collect(parent: &Command, prefix: &str, into: &mut Vec<CommandEntry>) {
             continue;
         }
 
-        let path = if prefix.is_empty() {
-            command.get_name().to_owned()
-        } else {
-            format!("{prefix} {}", command.get_name())
-        };
-
-        into.push(CommandEntry {
-            path: path.clone(),
-            aliases: command
-                .get_visible_aliases()
-                .map(ToOwned::to_owned)
-                .collect(),
-            about: command
-                .get_about()
-                .map(ToString::to_string)
-                .unwrap_or_default(),
-            detail: command.get_long_about().map(ToString::to_string),
-            effect: effect_of(&path),
-            arguments: command
-                .get_arguments()
-                .filter(|argument| worth_publishing(argument))
-                .map(describe_argument)
-                .collect(),
-            subcommands: command
-                .get_subcommands()
-                .map(|child| format!("{path} {}", child.get_name()))
-                .collect(),
-        });
-
+        let path = below(prefix, command);
+        into.push(entry_of(command, &path));
         collect(command, &path, into);
+    }
+}
+
+fn entry_of(command: &Command, path: &str) -> CommandEntry {
+    CommandEntry {
+        path: path.to_owned(),
+        aliases: command
+            .get_visible_aliases()
+            .map(ToOwned::to_owned)
+            .collect(),
+        about: command
+            .get_about()
+            .map(ToString::to_string)
+            .unwrap_or_default(),
+        detail: command.get_long_about().map(ToString::to_string),
+        effect: effect_of(path),
+        arguments: command
+            .get_arguments()
+            .filter(|argument| worth_publishing(argument) && argument.get_id() != ONLY_IN_GLOBALS)
+            .map(describe_argument)
+            .collect(),
+        subcommands: command
+            .get_subcommands()
+            .map(|child| format!("{path} {}", child.get_name()))
+            .collect(),
     }
 }
 
@@ -697,38 +919,19 @@ fn describe_argument(argument: &Arg) -> Argument {
 }
 
 pub fn reference(root: &Command) -> String {
-    let globals: Vec<String> = root
-        .get_arguments()
-        .map(|argument| argument.get_id().to_string())
-        .collect();
-    describe(root)
-        .commands
+    lines_under(root, "", &names_of_globals(root))
         .iter()
-        .map(|entry| {
-            let arguments: Vec<String> = entry
-                .arguments
-                .iter()
-                .filter(|argument| !globals.contains(&argument.name))
-                .map(|argument| match (argument.kind, argument.long.as_deref()) {
-                    ("positional", _) if argument.required => format!("<{}>", argument.name),
-                    ("positional", _) => format!("[{}]", argument.name),
-                    (_, Some(long)) => format!("[--{long}]"),
-                    _ => format!("[{}]", argument.name),
-                })
-                .collect();
-            let usage = [entry.path.clone(), arguments.join(" ")].join(" ");
+        .map(|line| {
             format!(
                 "- `fundaia {}`: {} *({})*",
-                usage.trim_end(),
-                entry.about,
-                entry.effect
+                line.usage, line.about, line.effect
             )
         })
         .collect::<Vec<_>>()
         .join("\n")
 }
 
-fn effect_of(path: &str) -> &'static str {
+pub fn effect_of(path: &str) -> &'static str {
     EFFECT_OF
         .iter()
         .find(|(command, _)| *command == path)
@@ -849,7 +1052,7 @@ mod tests {
 
     #[test]
     fn it_should_publish_the_consent_that_replacing_invoices_takes() {
-        let schema = describe(&crate::built());
+        let schema = describe(&crate::cli::built());
         let set = schema
             .commands
             .iter()
@@ -864,7 +1067,7 @@ mod tests {
 
     #[test]
     fn it_should_publish_the_flag_that_republishes_the_ledger() {
-        let schema = describe(&crate::built());
+        let schema = describe(&crate::cli::built());
         let ledger = schema
             .commands
             .iter()
@@ -889,7 +1092,7 @@ mod tests {
 
     #[test]
     fn it_should_publish_the_confirmation_that_deleting_a_service_needs() {
-        let schema = describe(&crate::built());
+        let schema = describe(&crate::cli::built());
         let delete = schema
             .commands
             .iter()
@@ -909,7 +1112,7 @@ mod tests {
 
     #[test]
     fn it_should_publish_the_confirmation_that_rolling_back_a_restore_needs() {
-        let schema = describe(&crate::built());
+        let schema = describe(&crate::cli::built());
         let rollback = schema
             .commands
             .iter()
@@ -924,7 +1127,7 @@ mod tests {
 
     #[test]
     fn it_should_publish_the_new_environment_a_restore_can_go_to() {
-        let schema = describe(&crate::built());
+        let schema = describe(&crate::cli::built());
         let restore = schema
             .commands
             .iter()
@@ -939,7 +1142,7 @@ mod tests {
 
     #[test]
     fn it_should_publish_the_environment_variable_that_carries_the_token() {
-        let schema = describe(&crate::built());
+        let schema = describe(&crate::cli::built());
         let token = schema
             .globals
             .iter()
@@ -951,7 +1154,7 @@ mod tests {
 
     #[test]
     fn it_should_publish_a_list_argument_as_one_that_takes_many() {
-        let schema = describe(&crate::built());
+        let schema = describe(&crate::cli::built());
         let new = schema
             .commands
             .iter()
@@ -969,7 +1172,7 @@ mod tests {
 
     #[test]
     fn it_should_publish_no_value_for_a_flag_that_takes_none() {
-        let schema = describe(&crate::built());
+        let schema = describe(&crate::cli::built());
         let upload = schema
             .commands
             .iter()
@@ -987,7 +1190,7 @@ mod tests {
 
     #[test]
     fn it_should_publish_no_default_for_a_flag_that_takes_none() {
-        let schema = describe(&crate::built());
+        let schema = describe(&crate::cli::built());
         let upload = schema
             .commands
             .iter()
@@ -1005,7 +1208,7 @@ mod tests {
 
     #[test]
     fn it_should_publish_the_default_of_an_option_that_has_one() {
-        let schema = describe(&crate::built());
+        let schema = describe(&crate::cli::built());
         let branch = schema
             .commands
             .iter()
@@ -1023,7 +1226,7 @@ mod tests {
 
     #[test]
     fn it_should_publish_clap_s_own_flags_nowhere() {
-        let schema = describe(&crate::built());
+        let schema = describe(&crate::cli::built());
         let clap_s_own: Vec<&Argument> = schema
             .commands
             .iter()
@@ -1047,12 +1250,15 @@ mod tests {
 
     #[test]
     fn it_should_publish_every_exit_class_the_binary_can_leave() {
-        assert_eq!(describe(&crate::built()).exits.len(), Exit::all().len());
+        assert_eq!(
+            describe(&crate::cli::built()).exits.len(),
+            Exit::all().len() + 1
+        );
     }
 
     #[test]
     fn it_should_publish_an_exit_class_with_its_advice_as_well_as_its_meaning() {
-        let schema = describe(&crate::built());
+        let schema = describe(&crate::cli::built());
         let unauthorized = schema
             .exits
             .iter()
@@ -1064,9 +1270,67 @@ mod tests {
             .is_some_and(|advice| advice.contains("fundaia login")));
     }
 
+    fn words(line: &str) -> Vec<String> {
+        line.split(' ').map(str::to_owned).collect()
+    }
+
+    fn part_of(line: &str) -> Vec<CommandEntry> {
+        let root = crate::cli::built();
+        let (command, path) = find(&root, &words(line)).expect("that is a command");
+        entries_of(command, &path, &names_of_globals(&root))
+    }
+
+    #[test]
+    fn it_should_describe_one_command_without_the_global_options() {
+        let named: Vec<String> = part_of("diagnose")
+            .into_iter()
+            .flat_map(|entry| entry.arguments)
+            .map(|argument| argument.name)
+            .collect();
+        assert_eq!(named, ["project", "service", "evidence"]);
+    }
+
+    #[test]
+    fn it_should_describe_a_group_with_what_is_under_it() {
+        let paths: Vec<String> = part_of("hooks")
+            .into_iter()
+            .map(|entry| entry.path)
+            .collect();
+        assert_eq!(paths, ["hooks", "hooks list", "hooks add", "hooks rm"]);
+    }
+
+    #[test]
+    fn it_should_refuse_to_describe_what_is_not_a_command() {
+        let refused = find(&crate::cli::built(), &words("logz")).unwrap_err();
+        assert_eq!(crate::exit::classify(&refused).code(), 3);
+    }
+
+    #[test]
+    fn it_should_mark_in_a_group_what_destroys() {
+        let root = crate::cli::built();
+        let index = lines_under(&root, "", &names_of_globals(&root));
+        assert!(index.iter().any(|line| line.usage == "hooks list|add|rm*"));
+    }
+
+    #[test]
+    fn it_should_keep_the_index_of_commands_small() {
+        let root = crate::cli::built();
+        let index = lines_under(&root, "", &names_of_globals(&root));
+        let bytes = serde_json::to_vec(&index).map_or(usize::MAX, |bytes| bytes.len());
+        assert!(bytes < 24 * 1024, "the index weighs {bytes} bytes");
+    }
+
+    #[test]
+    fn it_should_publish_the_class_of_a_usage_error() {
+        assert!(describe(&crate::cli::built())
+            .exits
+            .iter()
+            .any(|exit| exit.code == 2));
+    }
+
     fn paths() -> Vec<String> {
         let mut found = Vec::new();
-        collect(&crate::built(), "", &mut found);
+        collect(&crate::cli::built(), "", &mut found);
         found.into_iter().map(|entry| entry.path).collect()
     }
 }

@@ -11,9 +11,8 @@ use crate::api::models::invoicing::{BillingDetails, BillingDetailsChange, Replac
 use crate::commands::assistant::is_yes;
 use crate::exit::Refused;
 use crate::output::Format;
-use crate::render::sanitise;
 use crate::render::table::{Cell, Table};
-use crate::render::theme;
+use crate::render::{sanitise, theme};
 
 #[derive(Args)]
 pub struct DetailsArgs {

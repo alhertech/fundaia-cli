@@ -9,7 +9,7 @@ use crate::api::models::backups::{
     Backup, InPlaceRestore, Restore, RestoreAnswer, RestoreMode, RestoreStatus,
 };
 use crate::exit::{BackupRestoreFailed, Refused};
-use crate::output::{self, Format};
+use crate::output::Format;
 use crate::render::progress::ProgressLine;
 use crate::render::time::{elapsed, format_millis};
 use crate::render::{sanitise, theme};
@@ -133,7 +133,7 @@ async fn watch(
     format: Format,
 ) -> Result<Restore> {
     if format.is_json() {
-        return follow(client, started, POLL_INTERVAL, &mut JsonLines::default()).await;
+        return follow(client, started, POLL_INTERVAL, &mut JsonLines::new(format)).await;
     }
     let mut view = PhaseView::new();
     let finished = follow(client, started, POLL_INTERVAL, &mut view).await;
@@ -272,15 +272,24 @@ impl ChangeDetector {
     }
 }
 
-#[derive(Default)]
 pub struct JsonLines {
     changes: ChangeDetector,
+    format: Format,
+}
+
+impl JsonLines {
+    pub fn new(format: Format) -> Self {
+        Self {
+            changes: ChangeDetector::default(),
+            format,
+        }
+    }
 }
 
 impl RestoreObserver for JsonLines {
     fn seen(&mut self, answer: &Answer<RestoreAnswer>) {
         if self.changes.changed(&answer.body.restore) {
-            output::emit(&answer.raw);
+            self.format.emit(&answer.raw);
         }
     }
 }
@@ -412,7 +421,6 @@ mod tests {
             started_at: "2026-11-16T10:00:00.000Z".to_owned(),
             finished_at: None,
             error: None,
-            new_environment_id: None,
             can_rollback: false,
         }
     }

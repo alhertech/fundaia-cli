@@ -1,5 +1,8 @@
+#![allow(dead_code)]
+
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{TcpListener, TcpStream};
+use std::path::Path;
 use std::process::{Command, Output};
 use std::sync::{Arc, Mutex};
 
@@ -64,13 +67,29 @@ impl FakeInstance {
     }
 
     pub fn run(&self, arguments: &[&str]) -> Output {
+        self.run_remembering(
+            Path::new("/nonexistent/fundaia-invoicing/config.toml"),
+            arguments,
+        )
+    }
+
+    pub fn asked(&self) -> Vec<String> {
+        self.requests
+            .lock()
+            .expect("no test thread panicked holding the log")
+            .iter()
+            .map(|request| match request.query.as_str() {
+                "" => format!("{} {}", request.method, request.path),
+                query => format!("{} {}?{query}", request.method, request.path),
+            })
+            .collect()
+    }
+
+    pub fn run_remembering(&self, config: &Path, arguments: &[&str]) -> Output {
         Command::new(env!("CARGO_BIN_EXE_fundaia"))
             .args(["--url", &self.url, "--token", "fdi_test_token"])
             .args(arguments)
-            .env(
-                "FUNDAIA_CONFIG",
-                "/nonexistent/fundaia-invoicing/config.toml",
-            )
+            .env("FUNDAIA_CONFIG", config)
             .env("FUNDAIA_NO_UPDATE_CHECK", "1")
             .env("FUNDAIA_NO_SELF_UPDATE", "1")
             .env_remove("FUNDAIA_URL")

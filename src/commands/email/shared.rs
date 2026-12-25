@@ -1,4 +1,4 @@
-use std::io::{IsTerminal, Read, Write};
+use std::io::{IsTerminal, Write};
 use std::path::Path;
 
 use anyhow::{Context, Result};
@@ -8,7 +8,7 @@ use serde_json::{Map, Value};
 use crate::api::models::email::EmailAttachment;
 use crate::commands::upload::human_size;
 use crate::exit::Refused;
-use crate::output::{self, Format};
+use crate::output::Format;
 use crate::render::{sanitise, theme};
 
 pub fn pair_of(given: &str, what: &str) -> Result<(String, String)> {
@@ -48,9 +48,7 @@ pub fn text_from(inline: Option<&str>, file: Option<&Path>) -> Result<Option<Str
             )
             .into());
         }
-        let mut read = String::new();
-        std::io::stdin().read_to_string(&mut read)?;
-        return Ok(Some(read));
+        return crate::input::everything("el texto").map(Some);
     }
     std::fs::read_to_string(path)
         .map(Some)
@@ -134,7 +132,7 @@ pub fn save_file(
         let mut answer = described;
         answer.insert("file".into(), path.display().to_string().into());
         answer.insert("bytes".into(), bytes.len().into());
-        output::emit(&answer);
+        format.emit(&answer);
         return Ok(());
     }
     done(&format!(
@@ -158,7 +156,7 @@ fn write_out(bytes: &[u8]) -> Result<()> {
 
 pub fn removed(format: Format, id: &str, sentence: String) {
     if format.is_json() {
-        output::emit(&serde_json::json!({ "removed": id }));
+        format.emit(&serde_json::json!({ "removed": id }));
         return;
     }
     done(&sentence);

@@ -4,12 +4,12 @@ use serde_json::{Map, Value};
 
 use crate::api::client::{project_status_base, ApiClient, PLATFORM_STATUS_BASE};
 use crate::api::models::{StatusIncident, StatusMaintenance};
+use crate::commands::visibility::uptime_word;
 use crate::output::Format;
-use crate::render::number;
-use crate::render::sanitise;
 use crate::render::table::{Cell, Table};
-use crate::render::theme;
-use crate::render::time;
+use crate::render::{sanitise, theme, time};
+
+pub mod cli;
 
 pub enum StatusTarget<'a> {
     Project(&'a str),
@@ -158,13 +158,6 @@ fn impact_style(impact: &str) -> owo_colors::Style {
         "minor" => theme::warning(),
         _ => theme::danger(),
     }
-}
-
-fn uptime_word(percent: Option<f64>) -> String {
-    percent.map_or_else(
-        || "sin datos".to_owned(),
-        |value| format!("{} %", number::decimal(value, 2)),
-    )
 }
 
 fn affected_word(affected: &[String]) -> String {

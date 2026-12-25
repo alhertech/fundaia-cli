@@ -1,16 +1,23 @@
 use anyhow::Result;
+use clap::Args;
 use owo_colors::OwoColorize;
 
 use crate::config::Config;
-use crate::output::{self, Format};
+use crate::output::Format;
 use crate::render::table::{Cell, Table};
 use crate::render::theme;
+
+#[derive(Args)]
+pub struct UseArgs {
+    /// The profile's name, as `fundaia profiles` lists it.
+    pub profile: String,
+}
 
 pub fn list(format: Format) -> Result<()> {
     let summaries = Config::load()?.summaries();
 
     if format.is_json() {
-        output::emit(&serde_json::json!({ "profiles": summaries }));
+        format.emit(&serde_json::json!({ "profiles": summaries }));
         return Ok(());
     }
 
@@ -47,7 +54,7 @@ pub fn select(name: &str, format: Format) -> Result<()> {
     config.save()?;
 
     if format.is_json() {
-        output::emit(&serde_json::json!({ "current": name }));
+        format.emit(&serde_json::json!({ "current": name }));
         return Ok(());
     }
 

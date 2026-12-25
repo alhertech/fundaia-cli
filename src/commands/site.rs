@@ -1,17 +1,56 @@
 use anyhow::Result;
+use clap::{Args, Subcommand};
 use owo_colors::OwoColorize;
 
 use crate::api::client::ApiClient;
 use crate::api::models::site::{SiteAnalytics, SiteExclusion, SiteFunnel};
 use crate::api::models::AnalyticsEntry;
+use crate::commands::analytics;
 use crate::commands::analytics::{
-    country_label, device_label, grouped, plain_label, print_entries, print_series, range_words,
+    country_label, device_label, plain_label, print_entries, print_series, range_words,
 };
 use crate::exit::Refused;
 use crate::output::Format;
-use crate::render::number;
-use crate::render::sanitise;
-use crate::render::theme;
+use crate::render::number::grouped;
+use crate::render::{number, sanitise, theme};
+
+#[derive(Subcommand)]
+pub enum SiteCommand {
+    /// Visitors, pages, sources, campaigns, devices and countries of the
+    /// public website, and the sign-up funnel, which says how many new accounts
+    /// reached each step. With --json, the report as the server gives it.
+    Analytics(SiteAnalyticsArgs),
+
+    /// Take one account out of the measurement, for whoever objects to it. It
+    /// forgets how the account arrived, deletes the sign-up steps of the
+    /// workspaces it created and never records them again. Owner only.
+    Exclude {
+        /// The email of the account, or its id (usr_…).
+        account: String,
+
+        /// The same account, typed back.
+        #[arg(long)]
+        confirm: Option<String>,
+    },
+}
+
+#[derive(Args)]
+pub struct SiteAnalyticsArgs {
+    /// 24h, 7d, 30d, 90d or 12m.
+    #[arg(long, default_value = "7d", value_parser = analytics::RANGES)]
+    pub range: String,
+}
+
+pub async fn run(client: &ApiClient, command: SiteCommand, format: Format) -> Result<()> {
+    match command {
+        SiteCommand::Analytics(SiteAnalyticsArgs { range }) => {
+            analytics(client, &range, format).await
+        }
+        SiteCommand::Exclude { account, confirm } => {
+            exclude(client, &account, confirm.as_deref(), format).await
+        }
+    }
+}
 
 const STEP_WIDTH: usize = 26;
 
@@ -191,14 +230,16 @@ fn step_words(step: &str) -> String {
 
 #[cfg(test)]
 mod tests {
+    use clap::Parser;
+
     use super::*;
     use crate::api::models::site::SiteMeasuring;
+    use crate::cli::{Cli, Command};
 
     fn entry(value: &str) -> AnalyticsEntry {
         AnalyticsEntry {
             value: value.to_owned(),
             count: 1,
-            share: 0.0,
         }
     }
 
@@ -207,8 +248,6 @@ mod tests {
         let exclusion = SiteExclusion {
             user_id: "usr_1".to_owned(),
             workspaces: 2,
-            steps_removed: 3,
-            arrival_forgotten: true,
         };
         assert_eq!(
             exclusion_words(&exclusion),
@@ -254,7 +293,6 @@ mod tests {
         let site = SiteAnalytics {
             measuring: SiteMeasuring {
                 visits: true,
-                behaviour: true,
                 countries: None,
             },
             ..SiteAnalytics::default()
@@ -272,5 +310,36 @@ mod tests {
         )
         .unwrap();
         assert_eq!(site.measuring.countries.as_deref(), Some("2026-12"));
+    }
+
+    #[test]
+    fn it_should_read_the_range_of_the_site_analytics() {
+        let cli = Cli::try_parse_from(["fundaia", "site", "analytics", "--range", "30d"]).unwrap();
+        assert!(matches!(
+            cli.command,
+            Command::Site { command: SiteCommand::Analytics(SiteAnalyticsArgs { range }) } if range == "30d"
+        ));
+    }
+
+    #[test]
+    fn it_should_read_the_account_and_its_confirmation_to_exclude_from_the_site_analytics() {
+        let cli = Cli::try_parse_from([
+            "fundaia",
+            "site",
+            "exclude",
+            "ana@example.com",
+            "--confirm",
+            "ana@example.com",
+        ])
+        .unwrap();
+        assert!(matches!(
+            cli.command,
+            Command::Site { command: SiteCommand::Exclude { account, confirm: Some(typed) } } if account == "ana@example.com" && typed == "ana@example.com"
+        ));
+    }
+
+    #[test]
+    fn it_should_refuse_a_range_the_site_analytics_do_not_know() {
+        assert!(Cli::try_parse_from(["fundaia", "site", "analytics", "--range", "1y"]).is_err());
     }
 }

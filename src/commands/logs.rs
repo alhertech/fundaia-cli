@@ -1,38 +1,70 @@
 use anyhow::Result;
+use clap::Args;
 use owo_colors::OwoColorize;
 
 use crate::api::client::{ApiClient, LogFilter};
 use crate::api::models::LogLine;
-use crate::output::{self, Format};
+use crate::output;
+use crate::output::Format;
 use crate::render::logs::{render_line, LineFormat};
 use crate::render::theme;
 
-pub struct LogQuery<'a> {
+#[derive(Args)]
+pub struct LogsArgs {
+    pub project: String,
+    pub service: String,
+
+    /// Follow the live output.
+    #[arg(long, short)]
     pub follow: bool,
-    pub tail: usize,
-    pub stream_filter: Option<&'a str>,
-    pub stage: Option<&'a str>,
-    pub number: Option<u32>,
+
+    /// How many of the last lines, 200 by default and 100 with --json.
+    #[arg(long, short = 'n')]
+    pub tail: Option<usize>,
+
+    /// Only one stream (build, deploy, runtime or system).
+    #[arg(long)]
+    pub stream: Option<String>,
+
+    /// Only one step of the deployment (queue, checkout, build, start, health
+    /// or live), the same six the pipeline draws.
+    #[arg(long)]
+    pub step: Option<String>,
+
+    /// Which deployment, by the number `history` shows. The newest by default.
+    #[arg(long)]
+    pub deployment: Option<u32>,
+
+    /// Prefix each line with the time the platform recorded it.
+    #[arg(long, short = 't')]
     pub timestamps: bool,
-    pub trace: Option<&'a str>,
+
+    /// Only one request, by its trace id. The lines print theirs in the
+    /// gutter, so this is what you paste after reading one.
+    #[arg(long)]
+    pub trace: Option<String>,
 }
 
-pub async fn run(
-    client: &ApiClient,
-    project_reference: &str,
-    service_reference: &str,
-    query: LogQuery<'_>,
-    output_format: Format,
-) -> Result<()> {
+const TAIL_FOR_A_PERSON: usize = 200;
+const TAIL_FOR_A_PROGRAM: usize = 100;
+const MOST_DEPLOYMENTS: usize = 100;
+
+pub async fn run(client: &ApiClient, args: &LogsArgs, output_format: Format) -> Result<()> {
     let format = LineFormat::with_stream()
-        .showing_time(query.timestamps)
-        .showing_traces(query.trace.is_none());
-    let trace = query.trace.map(str::to_lowercase);
+        .showing_time(args.timestamps)
+        .showing_traces(args.trace.as_deref().is_none());
+    let trace = args.trace.as_deref().map(str::to_lowercase);
+    let tail = args.tail.unwrap_or(if output_format.is_json() {
+        TAIL_FOR_A_PROGRAM
+    } else {
+        TAIL_FOR_A_PERSON
+    });
 
-    let (_, service) = client.locate(project_reference, service_reference).await?;
-    let deployments = client.deployments(&service.id).await?;
+    let (_, service) = client.locate(&args.project, &args.service).await?;
+    let enough = args.deployment.map_or(1, |_| MOST_DEPLOYMENTS);
+    let deployments = client.newest_deployments(&service.id, enough).await?;
 
-    let chosen = match query.number {
+    let chosen = match args.deployment {
         Some(wanted) => deployments.iter().find(|one| one.number == wanted),
         None => deployments.first(),
     };
@@ -41,29 +73,33 @@ pub async fn run(
         if output_format.is_json() {
             return Ok(());
         }
-        match query.number {
+        match args.deployment {
             Some(wanted) => println!("`{}` no tiene ningún despliegue #{wanted}.", service.name),
             None => println!("`{}` no se ha desplegado todavía.", service.name),
         }
         return Ok(());
     };
 
-    let matches = |candidate: &str| query.stream_filter.is_none_or(|wanted| candidate == wanted);
+    let matches = |candidate: &str| {
+        args.stream
+            .as_deref()
+            .is_none_or(|wanted| candidate == wanted)
+    };
 
-    if !query.follow {
+    if !args.follow {
         let lines = client
             .read_log(
                 &deployment.id,
                 0,
                 LogFilter {
-                    stage: query.stage,
+                    stage: args.step.as_deref(),
                     trace: trace.as_deref(),
-                    stream: query.stream_filter,
-                    tail: Some(query.tail),
+                    stream: args.stream.as_deref(),
+                    tail: Some(tail),
                 },
             )
             .await?;
-        let start = lines.len().saturating_sub(query.tail);
+        let start = lines.len().saturating_sub(tail);
 
         let mut out = output::Lines::lock();
         for line in lines
@@ -72,12 +108,19 @@ pub async fn run(
             .filter(|line| matches(&line.stream))
         {
             if output_format.is_json() {
-                out.json(line);
+                out.line(output_format.written(line));
             } else {
                 out.line(render_line(line, format));
             }
         }
         out.finish();
+        if output_format.is_json() && args.tail.is_none() && lines.len() >= tail {
+            output_format.notice(
+                tail,
+                "hay más líneas antes de estas",
+                &format!("--tail {}", tail * 5),
+            );
+        }
         return Ok(());
     }
 
@@ -87,8 +130,8 @@ pub async fn run(
             theme::ARROW.style(theme::accent()),
             service.name.style(theme::strong()),
             deployment.number,
-            query
-                .stage
+            args.step
+                .as_deref()
                 .map_or_else(String::new, |step| format!(", {step}")),
         );
     }
@@ -101,7 +144,7 @@ pub async fn run(
 
     let show = |line: &LogLine| {
         if output_format.is_json() {
-            output::emit(line);
+            output_format.emit(line);
         } else {
             println!("{}", render_line(line, format));
         }
@@ -112,14 +155,14 @@ pub async fn run(
             &deployment.id,
             0,
             LogFilter {
-                stage: query.stage,
+                stage: args.step.as_deref(),
                 trace: trace.as_deref(),
-                stream: query.stream_filter,
-                tail: Some(query.tail.max(1)),
+                stream: args.stream.as_deref(),
+                tail: Some(tail.max(1)),
             },
         )
         .await?;
-    for line in recent.iter().skip(recent.len().saturating_sub(query.tail)) {
+    for line in recent.iter().skip(recent.len().saturating_sub(tail)) {
         show(line);
     }
 
@@ -127,7 +170,7 @@ pub async fn run(
         .stream_log(
             &deployment.id,
             resumed_after(&recent),
-            query.stage,
+            args.step.as_deref(),
             |line| {
                 if matches(&line.stream) && in_trace(&line) {
                     show(&line);
@@ -143,7 +186,10 @@ fn resumed_after(shown: &[LogLine]) -> u64 {
 
 #[cfg(test)]
 mod tests {
+    use clap::Parser;
+
     use super::*;
+    use crate::cli::Cli;
 
     fn numbered(sequence: u64) -> LogLine {
         LogLine {
@@ -168,5 +214,10 @@ mod tests {
     #[test]
     fn it_should_follow_from_the_start_when_nothing_was_shown() {
         assert_eq!(resumed_after(&[]), 0);
+    }
+
+    #[test]
+    fn it_should_still_read_logs_with_a_project_and_a_service() {
+        assert!(Cli::try_parse_from(["fundaia", "logs", "tienda", "api", "-n", "50"]).is_ok());
     }
 }

@@ -1,3 +1,5 @@
+use serde::de::IgnoredAny;
+
 use super::*;
 
 impl ApiClient {
@@ -106,7 +108,7 @@ impl ApiClient {
         service_environment_id: &str,
         content: &str,
     ) -> Result<()> {
-        self.put::<ServiceConfigResponse, _>(
+        self.put::<IgnoredAny, _>(
             &format!("/api/infra/services/{service_environment_id}/config"),
             &serde_json::json!({ "content": content }),
         )

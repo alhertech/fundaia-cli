@@ -1,14 +1,35 @@
-use std::io::BufRead;
-
 use anyhow::{bail, Context, Result};
+use clap::Args;
 use owo_colors::OwoColorize;
 
 use crate::api::client::ApiClient;
 use crate::api::models::EdgeAccessPage;
 use crate::exit;
 use crate::output::Format;
-use crate::render::sanitise;
-use crate::render::theme;
+use crate::render::{sanitise, theme};
+
+#[derive(Args)]
+pub struct AllowArgs {
+    pub project: String,
+    pub service: String,
+
+    /// IPv4 or IPv6 addresses or networks, such as 203.0.113.7, 198.51.100.0/24
+    /// or 2001:db8::/32.
+    #[arg(required_unless_present_any = ["clear", "list"], conflicts_with_all = ["clear", "list"])]
+    pub entries: Vec<String>,
+
+    /// Add them to the list instead of replacing it.
+    #[arg(long, conflicts_with_all = ["clear", "list"])]
+    pub add: bool,
+
+    /// Remove the list, so anybody reaches the service again.
+    #[arg(long, conflicts_with = "list")]
+    pub clear: bool,
+
+    /// Show the list, and the rate limit, without changing anything.
+    #[arg(long)]
+    pub list: bool,
+}
 
 pub async fn maintenance(
     client: &ApiClient,
@@ -108,29 +129,16 @@ pub async fn unprotect(
     Ok(())
 }
 
-pub struct AllowRequest<'a> {
-    pub entries: &'a [String],
-    pub add: bool,
-    pub clear: bool,
-    pub list: bool,
-}
+pub async fn allow(client: &ApiClient, args: &AllowArgs, format: Format) -> Result<()> {
+    let (_, service) = client.locate(&args.project, &args.service).await?;
 
-pub async fn allow(
-    client: &ApiClient,
-    project_reference: &str,
-    service_reference: &str,
-    request: AllowRequest<'_>,
-    format: Format,
-) -> Result<()> {
-    let (_, service) = client.locate(project_reference, service_reference).await?;
-
-    let answer = if request.list {
+    let answer = if args.list {
         client.edge_access(&service.id).await?
-    } else if request.clear {
+    } else if args.clear {
         client.clear_allowlist(&service.id).await?
     } else {
         let mut entries: Vec<String> = Vec::new();
-        if request.add {
+        if args.add {
             let current = client.edge_access(&service.id).await?;
             entries.extend(
                 current
@@ -140,7 +148,7 @@ pub async fn allow(
                     .unwrap_or_default(),
             );
         }
-        entries.extend(request.entries.iter().cloned());
+        entries.extend(args.entries.iter().cloned());
         client.set_allowlist(&service.id, &entries).await?
     };
 
@@ -158,7 +166,7 @@ pub async fn allow(
         Some(list) => {
             println!(
                 "  {} {} solo deja entrar a {}.",
-                if request.list {
+                if args.list {
                     theme::ARROW.style(theme::accent()).to_string()
                 } else {
                     theme::CHECK.style(theme::success()).to_string()
@@ -185,7 +193,7 @@ pub async fn allow(
             name.style(theme::strong()),
         ),
     }
-    if request.list {
+    if args.list {
         print_rate_limit(&answer.body);
     }
     Ok(())
@@ -268,12 +276,7 @@ fn read_password(format: Format) -> Result<String> {
         eprint!("  Contraseña (no se ve al escribir): ");
         rpassword::read_password().context("no se pudo leer la contraseña del teclado")?
     } else {
-        let mut line = String::new();
-        std::io::stdin()
-            .lock()
-            .read_line(&mut line)
-            .context("no se pudo leer la contraseña de la entrada")?;
-        line
+        crate::input::first_line("la contraseña")?
     };
 
     let password = password.trim_end_matches(['\r', '\n']).to_owned();

@@ -36,7 +36,7 @@ impl ApiClient {
             Method::PATCH,
             &format!(
                 "/api/infra/projects/{project_id}/environments/{}",
-                utf8_percent_encode(environment, NON_ALPHANUMERIC)
+                escaped(environment)
             ),
             Some(&serde_json::json!({ "name": name })),
         )
@@ -51,8 +51,8 @@ impl ApiClient {
     ) -> Result<Deletion> {
         self.delete_answered(&format!(
             "/api/infra/projects/{project_id}/environments/{}?confirm={}",
-            utf8_percent_encode(environment, NON_ALPHANUMERIC),
-            utf8_percent_encode(confirmation, NON_ALPHANUMERIC)
+            escaped(environment),
+            escaped(confirmation)
         ))
         .await
     }
@@ -67,7 +67,7 @@ impl ApiClient {
             Method::PATCH,
             &format!(
                 "/api/infra/projects/{project_id}/environments/{}",
-                utf8_percent_encode(environment, NON_ALPHANUMERIC)
+                escaped(environment)
             ),
             Some(&serde_json::json!({ "ttl": ttl })),
         )
@@ -82,8 +82,8 @@ impl ApiClient {
     ) -> Result<Answer<EnvironmentComparison>> {
         self.get_answer(&format!(
             "/api/infra/projects/{project_id}/environments/compare?from={}&to={}",
-            utf8_percent_encode(from, NON_ALPHANUMERIC),
-            utf8_percent_encode(to, NON_ALPHANUMERIC)
+            escaped(from),
+            escaped(to)
         ))
         .await
     }
@@ -98,7 +98,7 @@ impl ApiClient {
         self.get_answer(&format!(
             "{}/promote?to={}{}",
             environment_path(project_id, from),
-            utf8_percent_encode(to, NON_ALPHANUMERIC),
+            escaped(to),
             services_query(services)
         ))
         .await
@@ -128,7 +128,7 @@ impl ApiClient {
         self.get_answer(&format!(
             "{}/copy-data?to={}{}",
             environment_path(project_id, from),
-            utf8_percent_encode(to, NON_ALPHANUMERIC),
+            escaped(to),
             services_query(services)
         ))
         .await
@@ -175,7 +175,7 @@ impl ApiClient {
         self.post_answer(
             &format!(
                 "/api/infra/projects/{project_id}/environments/{}/services",
-                utf8_percent_encode(environment, NON_ALPHANUMERIC)
+                escaped(environment)
             ),
             &serde_json::Value::Object(body),
         )
@@ -186,7 +186,7 @@ impl ApiClient {
 fn environment_path(project_id: &str, environment: &str) -> String {
     format!(
         "/api/infra/projects/{project_id}/environments/{}",
-        utf8_percent_encode(environment, NON_ALPHANUMERIC)
+        escaped(environment)
     )
 }
 
@@ -195,10 +195,7 @@ fn services_query(services: &[String]) -> String {
         return String::new();
     }
     let joined = services.join(",");
-    format!(
-        "&services={}",
-        utf8_percent_encode(&joined, NON_ALPHANUMERIC)
-    )
+    format!("&services={}", escaped(&joined))
 }
 
 fn environment_body(draft: &NewEnvironment<'_>) -> serde_json::Value {

@@ -18,6 +18,19 @@ impl ApiClient {
             .deployments)
     }
 
+    pub async fn newest_deployments(
+        &self,
+        service_environment_id: &str,
+        limit: usize,
+    ) -> Result<Vec<Deployment>> {
+        Ok(self
+            .get::<DeploymentsPage>(&format!(
+                "/api/infra/services/{service_environment_id}/deployments?limit={limit}"
+            ))
+            .await?
+            .deployments)
+    }
+
     pub async fn deployments_of_commit(
         &self,
         service_environment_id: &str,

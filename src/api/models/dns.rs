@@ -58,8 +58,6 @@ pub struct DnsConnection {
     #[serde(default)]
     pub zones: Vec<String>,
     #[serde(default)]
-    pub created_at: Option<String>,
-    #[serde(default)]
     pub last_used_at: Option<String>,
 }
 

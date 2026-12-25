@@ -1,14 +1,121 @@
 use anyhow::Result;
+use clap::Subcommand;
 use owo_colors::OwoColorize;
 
 use crate::api::client::{ApiClient, NewWebhook, WebhookChange};
 use crate::api::models::{Webhook, WebhookDelivery};
+use crate::commands::flags::either;
 use crate::exit;
 use crate::output::Format;
-use crate::render::sanitise;
 use crate::render::table::{Cell, Table};
-use crate::render::theme;
-use crate::render::time;
+use crate::render::{sanitise, theme, time};
+
+#[derive(Subcommand)]
+pub enum WebhookCommand {
+    /// Post a project's events to a URL.
+    ///
+    /// Slack, Discord, Microsoft Teams (an incoming webhook or a Workflows
+    /// URL), Google Chat (a space webhook) and Telegram are recognised from the
+    /// URL. For Telegram, paste
+    /// `https://api.telegram.org/bot<token>/sendMessage?chat_id=<chat>`. The
+    /// bot token is kept sealed and never shown back. Any other address gets
+    /// JSON signed with HMAC-SHA256 in `X-Fundaia-Signature`, and the secret is
+    /// printed once. Every event unless `--events` narrows it.
+    Add {
+        project: String,
+        url: String,
+
+        /// What to call it. The service it posts to (Slack, Telegram…) or the
+        /// host, unless said.
+        #[arg(long)]
+        name: Option<String>,
+
+        /// slack, discord, telegram, teams, googlechat or json. Guessed from
+        /// the URL, unless said.
+        #[arg(long)]
+        format: Option<String>,
+
+        /// Which events, comma-separated, among deployment-succeeded,
+        /// deployment-failed, service-crashed, service-recovered,
+        /// workflow-failed and task-failed.
+        #[arg(long, value_delimiter = ',')]
+        events: Vec<String>,
+    },
+
+    /// Rename it, change its events, or pause and resume it.
+    Set {
+        project: String,
+        webhook: String,
+
+        #[arg(long)]
+        name: Option<String>,
+
+        /// The events it announces from now on, comma-separated.
+        #[arg(long, value_delimiter = ',')]
+        events: Option<Vec<String>>,
+
+        /// Stop posting without forgetting it.
+        #[arg(long, conflicts_with = "resume")]
+        pause: bool,
+
+        #[arg(long)]
+        resume: bool,
+    },
+
+    /// Stop posting to it and forget its URL and secret.
+    Rm { project: String, webhook: String },
+
+    /// Send a sample message now and say whether it arrived.
+    Test { project: String, webhook: String },
+}
+
+pub async fn run(client: &ApiClient, command: WebhookCommand, format: Format) -> Result<()> {
+    match command {
+        WebhookCommand::Add {
+            project,
+            url,
+            name,
+            format: webhook_format,
+            events,
+        } => {
+            add(
+                client,
+                AddRequest {
+                    project: &project,
+                    url: &url,
+                    name: name.as_deref(),
+                    format: webhook_format.as_deref(),
+                    events: &events,
+                },
+                format,
+            )
+            .await
+        }
+        WebhookCommand::Set {
+            project,
+            webhook,
+            name,
+            events,
+            pause,
+            resume,
+        } => {
+            set(
+                client,
+                SetRequest {
+                    project: &project,
+                    webhook: &webhook,
+                    name: name.as_deref(),
+                    events: events.as_deref(),
+                    enabled: either(resume, pause),
+                },
+                format,
+            )
+            .await
+        }
+        WebhookCommand::Rm { project, webhook } => remove(client, &project, &webhook, format).await,
+        WebhookCommand::Test { project, webhook } => test(client, &project, &webhook, format).await,
+    }
+}
 
 pub async fn list(client: &ApiClient, project_reference: &str, format: Format) -> Result<()> {
     let project = client.find_project(project_reference).await?;
@@ -157,7 +264,7 @@ pub async fn remove(
     client.delete_webhook(&project.id, webhook).await?;
 
     if format.is_json() {
-        crate::output::emit(&serde_json::json!({ "removed": webhook }));
+        format.emit(&serde_json::json!({ "removed": webhook }));
         return Ok(());
     }
 
@@ -243,7 +350,7 @@ fn delivery_cell(webhook: &Webhook) -> Cell {
     }
 }
 
-fn shell_word(name: &str) -> String {
+pub fn shell_word(name: &str) -> String {
     if name
         .chars()
         .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_' || c == '.')

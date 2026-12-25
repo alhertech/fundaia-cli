@@ -1,20 +1,19 @@
-mod install;
-mod registry;
-pub mod version;
+use std::time::Duration;
 
-use std::path::{Path, PathBuf};
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
-
+use self::install::{Meter, Progress, SelfInstaller};
 use anyhow::{bail, Result};
 use indicatif::{ProgressBar, ProgressDrawTarget, ProgressState, ProgressStyle};
 use owo_colors::OwoColorize;
 use serde::{Deserialize, Serialize};
 use tokio::task::JoinHandle;
 
-use crate::config::{config_path, switched_on};
+use crate::config::switched_on;
 use crate::render::theme;
+use crate::stamps;
 
-use install::{Meter, Progress, SelfInstaller};
+mod install;
+mod registry;
+pub mod version;
 
 struct OnStderr;
 struct OnStdout;
@@ -176,11 +175,11 @@ impl UpdateCheck {
             return check;
         }
 
-        let Some(path) = cache_path() else {
+        let Some(path) = stamps::path_of(CACHE_FILE) else {
             return check;
         };
 
-        let cached = Cache::read(&path);
+        let cached = stamps::read::<Cache>(&path);
 
         if let Some(newer) = version::newer(current, &cached.latest) {
             if !quiet {
@@ -189,7 +188,7 @@ impl UpdateCheck {
             check.announced = true;
         }
 
-        if is_fresh(cached.checked_at, now_seconds()) {
+        if is_fresh(cached.checked_at, stamps::now_seconds()) {
             return check;
         }
 
@@ -314,18 +313,20 @@ fn announce(current: &str, latest: &str) {
 }
 
 fn remember(latest: &str) {
-    let Some(path) = cache_path() else {
+    let Some(path) = stamps::path_of(CACHE_FILE) else {
         return;
     };
 
-    let _ = Cache::write(
+    stamps::write(
         &path,
         &Cache {
-            checked_at: now_seconds(),
+            checked_at: stamps::now_seconds(),
             latest: latest.to_owned(),
         },
     );
 }
+
+const CACHE_FILE: &str = "update-check.toml";
 
 #[derive(Debug, Default, Serialize, Deserialize)]
 struct Cache {
@@ -335,42 +336,14 @@ struct Cache {
     latest: String,
 }
 
-impl Cache {
-    fn read(path: &Path) -> Self {
-        std::fs::read_to_string(path)
-            .ok()
-            .and_then(|text| basic_toml::from_str(&text).ok())
-            .unwrap_or_default()
-    }
-
-    fn write(path: &Path, cache: &Self) -> Option<()> {
-        let directory = path.parent()?;
-        std::fs::create_dir_all(directory).ok()?;
-        std::fs::write(path, basic_toml::to_string(cache).ok()?).ok()
-    }
-}
-
-fn cache_path() -> Option<PathBuf> {
-    Some(beside(&config_path().ok()?))
-}
-
-fn beside(config: &Path) -> PathBuf {
-    config.with_file_name("update-check.toml")
-}
-
-fn now_seconds() -> u64 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|since| since.as_secs())
-        .unwrap_or(0)
-}
-
 fn is_fresh(checked_at: u64, now: u64) -> bool {
     checked_at != 0 && now.saturating_sub(checked_at) < CACHE_LIFETIME.as_secs()
 }
 
 #[cfg(test)]
 mod tests {
+    use std::path::{Path, PathBuf};
+
     use super::*;
 
     fn scratch(name: &str) -> PathBuf {
@@ -445,7 +418,7 @@ mod tests {
     #[test]
     fn it_should_remember_the_version_it_last_found() {
         let path = scratch("remembers");
-        Cache::write(
+        stamps::write(
             &path,
             &Cache {
                 checked_at: 42,
@@ -454,7 +427,7 @@ mod tests {
         )
         .expect("the temporary directory is writable");
 
-        let read = Cache::read(&path);
+        let read = stamps::read::<Cache>(&path);
         let _ = std::fs::remove_file(&path);
 
         assert_eq!(read.latest, "9.9.9");
@@ -463,7 +436,7 @@ mod tests {
     #[test]
     fn it_should_remember_when_it_last_asked() {
         let path = scratch("stamps");
-        Cache::write(
+        stamps::write(
             &path,
             &Cache {
                 checked_at: 42,
@@ -472,7 +445,7 @@ mod tests {
         )
         .expect("the temporary directory is writable");
 
-        let read = Cache::read(&path);
+        let read = stamps::read::<Cache>(&path);
         let _ = std::fs::remove_file(&path);
 
         assert_eq!(read.checked_at, 42);
@@ -480,7 +453,10 @@ mod tests {
 
     #[test]
     fn it_should_treat_a_cache_that_is_not_there_as_empty() {
-        assert_eq!(Cache::read(&scratch("never-written")).checked_at, 0);
+        assert_eq!(
+            stamps::read::<Cache>(&scratch("never-written")).checked_at,
+            0
+        );
     }
 
     #[test]
@@ -488,7 +464,7 @@ mod tests {
         let path = scratch("corrupt");
         std::fs::write(&path, "this is not toml {{").expect("the temporary directory is writable");
 
-        let read = Cache::read(&path);
+        let read = stamps::read::<Cache>(&path);
         let _ = std::fs::remove_file(&path);
 
         assert_eq!(read.checked_at, 0);
@@ -497,7 +473,7 @@ mod tests {
     #[test]
     fn it_should_keep_the_cache_beside_the_profiles() {
         assert_eq!(
-            beside(Path::new("/somewhere/fundaia/config.toml")),
+            stamps::beside(Path::new("/somewhere/fundaia/config.toml"), CACHE_FILE),
             PathBuf::from("/somewhere/fundaia/update-check.toml"),
         );
     }

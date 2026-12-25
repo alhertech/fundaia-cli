@@ -1,14 +1,26 @@
 use anyhow::Result;
+use clap::Args;
 use owo_colors::OwoColorize;
 
 use crate::api::client::ApiClient;
 use crate::api::models::{AnalyticsEntry, AnalyticsPoint, ProjectAnalytics, ServiceAnalytics};
-use crate::commands::read::sparkline;
+use crate::commands::consumption::sparkline;
 use crate::output::Format;
-use crate::render::number;
-use crate::render::sanitise;
+use crate::render::number::grouped;
 use crate::render::table::{display_width, truncate, Cell, Table};
-use crate::render::theme;
+use crate::render::{number, sanitise, theme};
+
+#[derive(Args)]
+pub struct AnalyticsArgs {
+    pub project: String,
+
+    /// The service; the whole project when omitted.
+    pub service: Option<String>,
+
+    /// 24h, 7d, 30d, 90d or 12m.
+    #[arg(long, default_value = "7d", value_parser = RANGES)]
+    pub range: String,
+}
 
 pub const RANGES: [&str; 5] = ["24h", "7d", "30d", "90d", "12m"];
 
@@ -18,16 +30,10 @@ const LABEL_WIDTH: usize = 28;
 
 const BAR_WIDTH: usize = 16;
 
-pub async fn run(
-    client: &ApiClient,
-    project_reference: &str,
-    service_reference: Option<&str>,
-    range: &str,
-    format: Format,
-) -> Result<()> {
-    match service_reference {
-        Some(reference) => service(client, project_reference, reference, range, format).await,
-        None => project(client, project_reference, range, format).await,
+pub async fn run(client: &ApiClient, args: &AnalyticsArgs, format: Format) -> Result<()> {
+    match args.service.as_deref() {
+        Some(reference) => service(client, &args.project, reference, &args.range, format).await,
+        None => project(client, &args.project, &args.range, format).await,
     }
 }
 
@@ -257,21 +263,6 @@ pub fn bar(count: u64, highest: u64) -> String {
     "▇".repeat(filled.clamp(1, BAR_WIDTH))
 }
 
-pub fn grouped(value: u64) -> String {
-    let digits = value.to_string();
-    if digits.len() <= 4 {
-        return digits;
-    }
-    let mut out = String::new();
-    for (index, digit) in digits.chars().enumerate() {
-        if index > 0 && (digits.len() - index).is_multiple_of(3) {
-            out.push('.');
-        }
-        out.push(digit);
-    }
-    out
-}
-
 fn decimal_word(value: f64) -> String {
     number::decimal(value, 1)
 }
@@ -309,7 +300,10 @@ pub fn switch_of(value: &str) -> Result<bool, String> {
 
 #[cfg(test)]
 mod tests {
+    use clap::Parser;
+
     use super::*;
+    use crate::cli::{Cli, Command};
 
     #[test]
     fn it_should_group_thousands_with_dots() {
@@ -359,5 +353,20 @@ mod tests {
     #[test]
     fn it_should_name_the_period() {
         assert_eq!(range_words("30d"), "últimos 30 días");
+    }
+
+    #[test]
+    fn it_should_read_the_analytics_of_a_whole_project() {
+        let cli =
+            Cli::try_parse_from(["fundaia", "analytics", "tienda", "--range", "30d"]).unwrap();
+        assert!(matches!(
+            cli.command,
+            Command::Analytics(AnalyticsArgs { service: None, .. })
+        ));
+    }
+
+    #[test]
+    fn it_should_refuse_a_period_it_does_not_know() {
+        assert!(Cli::try_parse_from(["fundaia", "analytics", "tienda", "--range", "1y"]).is_err());
     }
 }

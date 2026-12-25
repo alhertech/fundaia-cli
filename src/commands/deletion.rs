@@ -3,8 +3,8 @@ use owo_colors::OwoColorize;
 
 use crate::api::client::ApiClient;
 use crate::api::models::{DeletionPreview, DeletionService, DeletionVolume};
-use crate::commands::read::human_size;
 use crate::output::Format;
+use crate::render::number::human_size;
 use crate::render::{sanitise, theme};
 
 pub async fn preview(client: &ApiClient, project_reference: &str, format: Format) -> Result<()> {

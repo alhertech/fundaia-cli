@@ -41,7 +41,7 @@ impl ApiClient {
             Method::PATCH,
             &format!(
                 "/api/infra/projects/{project_id}/webhooks/{}",
-                utf8_percent_encode(webhook, NON_ALPHANUMERIC)
+                escaped(webhook)
             ),
             Some(&change_body(change)),
         )
@@ -51,7 +51,7 @@ impl ApiClient {
     pub async fn delete_webhook(&self, project_id: &str, webhook: &str) -> Result<()> {
         self.delete(&format!(
             "/api/infra/projects/{project_id}/webhooks/{}",
-            utf8_percent_encode(webhook, NON_ALPHANUMERIC)
+            escaped(webhook)
         ))
         .await
     }
@@ -64,7 +64,7 @@ impl ApiClient {
         self.post_answer(
             &format!(
                 "/api/infra/projects/{project_id}/webhooks/{}/test",
-                utf8_percent_encode(webhook, NON_ALPHANUMERIC)
+                escaped(webhook)
             ),
             &serde_json::json!({}),
         )

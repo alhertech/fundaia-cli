@@ -1,8 +1,9 @@
-mod follow;
-mod wording;
-
 use anyhow::Result;
+use follow::{follow, label_width, phase_line, JsonLines, PhaseView, POLL_INTERVAL};
 use owo_colors::OwoColorize;
+use wording::{
+    disk_warning, estimate_sentence, kind_word, status_word, upgrade_kind_word, version_of,
+};
 
 use crate::api::client::{Answer, ApiClient};
 use crate::api::models::database_updates::{
@@ -14,10 +15,10 @@ use crate::output::Format;
 use crate::render::table::display_width;
 use crate::render::time::{calendar_day, elapsed, epoch_millis, now_millis, when};
 use crate::render::{sanitise, theme};
-use follow::{follow, label_width, phase_line, JsonLines, PhaseView, POLL_INTERVAL};
-use wording::{
-    disk_warning, estimate_sentence, kind_word, status_word, upgrade_kind_word, version_of,
-};
+
+pub mod cli;
+mod follow;
+mod wording;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Wanted {
@@ -218,7 +219,7 @@ async fn await_upgrade(
     }
 
     let finished = if format.is_json() {
-        follow(client, started, POLL_INTERVAL, &mut JsonLines::default()).await?
+        follow(client, started, POLL_INTERVAL, &mut JsonLines::new(format)).await?
     } else {
         let mut view = PhaseView::new();
         let finished = follow(client, started, POLL_INTERVAL, &mut view).await;
@@ -554,9 +555,7 @@ fn status_style(status: UpgradeStatus) -> owo_colors::Style {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::api::models::database_updates::{
-        CurrentVersion, Estimate, EstimateBasis, PoolerState, UpgradeEstimate,
-    };
+    use crate::api::models::database_updates::{CurrentVersion, Estimate, PoolerState};
 
     fn offer(kind: UpdateKind, to_major: u32, to_version: &str) -> Offer {
         Offer {
@@ -566,9 +565,6 @@ mod tests {
             estimate: Estimate {
                 total_seconds: 140,
                 downtime_seconds: 120,
-                data_bytes: 0,
-                basis: EstimateBasis::Default,
-                consumers: Vec::new(),
                 required_free_bytes: 0,
                 free_bytes: Some(0),
                 fits: Some(true),
@@ -578,7 +574,6 @@ mod tests {
 
     fn updates(available: Vec<Offer>) -> DatabaseUpdates {
         DatabaseUpdates {
-            engine: "postgres".to_owned(),
             current: CurrentVersion {
                 major: 16,
                 version: Some("16.13".to_owned()),
@@ -605,22 +600,16 @@ mod tests {
     fn succeeded_major(rollback_until: Option<&str>) -> Upgrade {
         Upgrade {
             id: "dbu_x".to_owned(),
-            service_environment_id: "sve_db".to_owned(),
             kind: UpgradeKind::Major,
             from_version: Some("16.13".to_owned()),
             to_version: Some("18.7".to_owned()),
             status: UpgradeStatus::Succeeded,
             phase: None,
             phases: Vec::new(),
-            estimate: UpgradeEstimate {
-                total_seconds: 140,
-                downtime_seconds: 120,
-            },
             started_at: "2026-11-16T12:00:00.000Z".to_owned(),
             finished_at: Some("2026-11-16T12:02:10.000Z".to_owned()),
             error: None,
             rollback_available_until: rollback_until.map(str::to_owned),
-            started_by: None,
         }
     }
 

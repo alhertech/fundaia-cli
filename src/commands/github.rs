@@ -1,9 +1,26 @@
 use anyhow::Result;
+use clap::Subcommand;
 
 use crate::api::client::ApiClient;
 use crate::api::models::{GithubAppInstallation, GithubAppStatus};
 use crate::output::Format;
 use crate::render::sanitise;
+
+#[derive(Subcommand)]
+pub enum GithubCommand {
+    /// Whether the platform's GitHub App is installed on your GitHub account.
+    ///
+    /// Without it the platform cannot clone your repositories. When it is
+    /// missing, this prints the page that installs it. A missing App is an
+    /// answer, not a failure, so the exit code is 0.
+    Status,
+}
+
+pub async fn run(client: &ApiClient, command: GithubCommand, format: Format) -> Result<()> {
+    match command {
+        GithubCommand::Status => status(client, format).await,
+    }
+}
 
 pub async fn status(client: &ApiClient, format: Format) -> Result<()> {
     let answer = client.github_app().await?;

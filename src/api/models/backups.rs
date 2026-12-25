@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 
-#[derive(Debug, Serialize, Deserialize)]
+#[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct BackupsPage {
     #[serde(default)]
@@ -11,8 +11,6 @@ pub struct BackupsPage {
     pub supported: bool,
     #[serde(default)]
     pub remote: Option<String>,
-    #[serde(default)]
-    pub remote_encrypted: Option<bool>,
     #[serde(default)]
     pub remotes: Vec<BackupRemote>,
     #[serde(default)]
@@ -25,21 +23,17 @@ impl BackupsPage {
     }
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct BackupRemote {
     pub kind: ReplicaKind,
     pub remote: String,
-    #[serde(default)]
-    pub encrypted: bool,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Backup {
     pub id: String,
-    #[serde(default)]
-    pub service_environment_id: Option<String>,
     #[serde(default)]
     pub schedule: Option<String>,
     pub status: String,
@@ -51,15 +45,11 @@ pub struct Backup {
     pub failure_message: Option<String>,
     pub created_at: String,
     #[serde(default)]
-    pub finished_at: Option<String>,
-    #[serde(default)]
     pub replicated_at: Option<String>,
     #[serde(default)]
     pub replication_error: Option<String>,
     #[serde(default)]
     pub method: BackupMethod,
-    #[serde(default)]
-    pub started_at: Option<String>,
     #[serde(default)]
     pub duration_ms: Option<u64>,
     #[serde(default)]
@@ -88,7 +78,7 @@ impl Backup {
     }
 }
 
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum BackupMethod {
     #[default]
@@ -98,7 +88,7 @@ pub enum BackupMethod {
     Unknown,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Restorable {
     pub in_place: InPlaceRestore,
@@ -108,7 +98,7 @@ pub struct Restorable {
     pub estimated_seconds: Option<u64>,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum InPlaceRestore {
     NoDowntime,
@@ -118,7 +108,7 @@ pub enum InPlaceRestore {
     Unknown,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Replica {
     pub kind: ReplicaKind,
@@ -132,7 +122,7 @@ pub struct Replica {
     pub error: Option<String>,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum ReplicaKind {
     Encrypted,
@@ -141,12 +131,12 @@ pub enum ReplicaKind {
     Unknown,
 }
 
-#[derive(Debug, Serialize, Deserialize)]
+#[derive(Debug, Deserialize)]
 pub struct BackupTaken {
     pub backup: Backup,
 }
 
-#[derive(Debug, Serialize, Deserialize)]
+#[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct BackupSchedules {
     #[serde(default)]
@@ -162,7 +152,7 @@ pub enum RestoreMode {
     Unknown,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum RestoreStatus {
     Running,
@@ -180,7 +170,7 @@ impl RestoreStatus {
     }
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Restore {
     pub id: String,
@@ -195,17 +185,15 @@ pub struct Restore {
     #[serde(default)]
     pub error: Option<String>,
     #[serde(default)]
-    pub new_environment_id: Option<String>,
-    #[serde(default)]
     pub can_rollback: bool,
 }
 
-#[derive(Debug, Serialize, Deserialize)]
+#[derive(Debug, Deserialize)]
 pub struct RestoreAnswer {
     pub restore: Restore,
 }
 
-#[derive(Debug, Serialize, Deserialize)]
+#[derive(Debug, Deserialize)]
 pub struct RestoresPage {
     #[serde(default)]
     pub restores: Vec<Restore>,
@@ -221,7 +209,7 @@ pub struct RestoreRequest<'a> {
     pub confirm: Option<&'a str>,
 }
 
-#[derive(Debug, Serialize, Deserialize)]
+#[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PlatformBackups {
     #[serde(default)]
@@ -234,10 +222,9 @@ pub struct PlatformBackups {
     pub checked_at: Option<String>,
 }
 
-#[derive(Debug, Serialize, Deserialize)]
+#[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PlatformBackupKind {
-    pub kind: String,
     pub label: String,
     #[serde(default)]
     pub latest_at: Option<String>,
@@ -245,21 +232,9 @@ pub struct PlatformBackupKind {
     pub count: u64,
     #[serde(default)]
     pub total_bytes: u64,
-    #[serde(default)]
-    pub items: Vec<PlatformBackupItem>,
 }
 
-#[derive(Debug, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct PlatformBackupItem {
-    pub name: String,
-    #[serde(default)]
-    pub size_bytes: u64,
-    #[serde(default)]
-    pub modified_at: Option<String>,
-}
-
-#[derive(Debug, Serialize, Deserialize)]
+#[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PlatformHeartbeat {
     #[serde(default)]

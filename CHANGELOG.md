@@ -18,6 +18,15 @@ esto, que es la razón de que exista el archivo.
 
 ## Unreleased
 
+## v0.106.0 2026-12-25
+
+- **Más rápida y pensada para agentes.** Los comandos sobre un servicio esperan menos: `logs` pasa de un segundo a menos de
+  medio.
+- **`diagnose --evidence` lo cuenta todo de una vez.** Trae el diagnóstico, los errores del registro y el último despliegue
+  en una sola respuesta, con la orden que toca después.
+- **`--fields` deja en el JSON solo lo que pides**, y `schema --brief` enseña todos los comandos en pocas líneas.
+- **`logs --json` trae 100 líneas e `incidents` 25 si no pides más.** Con `--tail` y `--limit` eliges otra cantidad.
+
 ## v0.105.0 2026-12-25
 
 - **`fundaia data` dice cuándo no cabe todo.** Una base con muchísimas tablas o un resultado con muchísimas columnas llega

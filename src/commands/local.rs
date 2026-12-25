@@ -3,23 +3,20 @@ use owo_colors::OwoColorize;
 
 use crate::api::client::ApiClient;
 use crate::api::models::{ResolvedVariables, WithheldVariable};
-use crate::exit::{self, ChildExit};
-use crate::output::{self, Format};
+use crate::exit;
+use crate::exit::ChildExit;
+use crate::output::Format;
 use crate::render::theme;
-
-pub struct LocalTarget<'a> {
-    pub project: &'a str,
-    pub service: &'a str,
-}
 
 pub async fn run(
     client: &ApiClient,
-    target: LocalTarget<'_>,
+    project_reference: &str,
+    service_reference: &str,
     command: &[String],
     print: bool,
     format: Format,
 ) -> Result<()> {
-    let (project, service) = client.locate(target.project, target.service).await?;
+    let (project, service) = client.locate(project_reference, service_reference).await?;
     let resolved = client.resolved_variables(&service.id).await?;
     let environment = client.environment().unwrap_or("production").to_string();
 
@@ -46,8 +43,13 @@ pub async fn run(
     finish(spawn(program, arguments, &variables).await)
 }
 
-pub async fn shell(client: &ApiClient, target: LocalTarget<'_>, format: Format) -> Result<()> {
-    let (project, service) = client.locate(target.project, target.service).await?;
+pub async fn shell(
+    client: &ApiClient,
+    project_reference: &str,
+    service_reference: &str,
+    format: Format,
+) -> Result<()> {
+    let (project, service) = client.locate(project_reference, service_reference).await?;
     let resolved = client.resolved_variables(&service.id).await?;
     let environment = client.environment().unwrap_or("production").to_string();
     let program = shell_program(std::env::var("SHELL").ok());
@@ -181,7 +183,7 @@ pub fn withheld_line(one: &WithheldVariable) -> String {
 
 fn print_variables(resolved: &ResolvedVariables, format: Format) -> Result<()> {
     if format.is_json() {
-        output::emit(resolved);
+        format.emit(resolved);
         return Ok(());
     }
     for variable in &resolved.variables {
@@ -197,8 +199,11 @@ pub fn export_line(key: &str, value: &str) -> String {
 
 #[cfg(test)]
 mod tests {
+    use clap::Parser;
+
     use super::*;
     use crate::api::models::ResolvedVariable;
+    use crate::cli::{Cli, Command};
 
     fn resolved() -> ResolvedVariables {
         ResolvedVariables {
@@ -293,5 +298,27 @@ mod tests {
     fn it_should_add_128_to_a_signal_that_ended_the_command() {
         use std::os::unix::process::ExitStatusExt;
         assert_eq!(exit_code_of(std::process::ExitStatus::from_raw(2)), 130);
+    }
+
+    #[test]
+    fn it_should_take_a_local_command_after_the_double_dash() {
+        let cli = Cli::try_parse_from([
+            "fundaia", "run", "tienda", "web", "--", "npm", "run", "dev", "--port", "3000",
+        ])
+        .unwrap();
+        assert!(matches!(
+            cli.command,
+            Command::Run { command, .. } if command == ["npm", "run", "dev", "--port", "3000"]
+        ));
+    }
+
+    #[test]
+    fn it_should_refuse_a_run_with_nothing_to_run() {
+        assert!(Cli::try_parse_from(["fundaia", "run", "tienda", "web"]).is_err());
+    }
+
+    #[test]
+    fn it_should_print_the_variables_without_a_command() {
+        assert!(Cli::try_parse_from(["fundaia", "run", "tienda", "web", "--print"]).is_ok());
     }
 }

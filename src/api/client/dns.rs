@@ -12,10 +12,7 @@ pub fn id_segment(id: &str) -> String {
 }
 
 pub fn detection_path(host: &str) -> String {
-    format!(
-        "/api/infra/dns/detect?host={}",
-        utf8_percent_encode(host, NON_ALPHANUMERIC)
-    )
+    format!("/api/infra/dns/detect?host={}", escaped(host))
 }
 
 impl ApiClient {

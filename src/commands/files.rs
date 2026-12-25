@@ -1,13 +1,60 @@
 use anyhow::Result;
+use clap::Subcommand;
 use owo_colors::OwoColorize;
 
 use crate::api::client::ApiClient;
-use crate::output::{self, Format};
-use crate::render::number;
-use crate::render::sanitise;
+use crate::output::Format;
 use crate::render::table::{Cell, Table};
-use crate::render::theme;
-use crate::render::time;
+use crate::render::{number, sanitise, theme, time};
+
+#[derive(Subcommand)]
+pub enum FilesCommand {
+    /// List a directory, directories first. The first volume's root by default.
+    Ls {
+        project: String,
+        service: String,
+        path: Option<String>,
+    },
+
+    /// Print the first 256 KB of a text file, with the service's secrets masked.
+    Cat {
+        project: String,
+        service: String,
+        path: String,
+    },
+
+    /// Download a file as it is, up to 20 MB.
+    Get {
+        project: String,
+        service: String,
+        path: String,
+
+        /// Where to write it. The file's own name, here, unless said.
+        #[arg(long, short)]
+        output: Option<String>,
+    },
+}
+
+pub async fn run(client: &ApiClient, command: FilesCommand, format: Format) -> Result<()> {
+    match command {
+        FilesCommand::Ls {
+            project,
+            service,
+            path,
+        } => list(client, &project, &service, path.as_deref(), format).await,
+        FilesCommand::Cat {
+            project,
+            service,
+            path,
+        } => cat(client, &project, &service, &path, format).await,
+        FilesCommand::Get {
+            project,
+            service,
+            path,
+            output,
+        } => get(client, &project, &service, &path, output.as_deref(), format).await,
+    }
+}
 
 pub async fn list(
     client: &ApiClient,
@@ -123,7 +170,7 @@ pub async fn get(
         .await?;
 
     if format.is_json() {
-        output::emit(&serde_json::json!({ "path": path, "file": target, "bytes": bytes }));
+        format.emit(&serde_json::json!({ "path": path, "file": target, "bytes": bytes }));
         return Ok(());
     }
     println!(

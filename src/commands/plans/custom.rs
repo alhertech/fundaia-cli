@@ -6,11 +6,9 @@ use super::{cents_words, limits_words, Cents};
 use crate::api::client::ApiClient;
 use crate::api::models::billing::{CustomPlan, CustomPlanFields, CustomPlanStatus};
 use crate::exit::{classify, Exit, Refused};
-use crate::output::{self, Format};
-use crate::render::sanitise;
+use crate::output::Format;
 use crate::render::table::{Cell, Table};
-use crate::render::theme;
-use crate::render::time;
+use crate::render::{sanitise, theme, time};
 
 const WORKSPACE_ID_PREFIX: &str = "wsp_";
 
@@ -218,8 +216,8 @@ async fn archive(client: &ApiClient, id: &str, format: Format) -> Result<()> {
     let answer = client.archive_custom_plan(id).await?;
     if format.is_json() {
         match &answer {
-            Some(answer) => output::emit(&answer.raw),
-            None => output::emit(&serde_json::json!({ "archived": id })),
+            Some(answer) => format.emit(&answer.raw),
+            None => format.emit(&serde_json::json!({ "archived": id })),
         }
         return Ok(());
     }

@@ -1,43 +1,79 @@
 use std::io::Write;
 
+use owo_colors::OwoColorize;
 use serde::Serialize;
 
 use crate::api::client::ApiError;
 use crate::config::switched_on;
 use crate::exit::classify;
+use crate::fields::Fields;
+use crate::render::theme;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Format {
     Human,
-    Json,
+    Json(Option<&'static Fields>),
 }
 
 impl Format {
     pub fn is_json(self) -> bool {
-        matches!(self, Format::Json)
+        matches!(self, Format::Json(_))
     }
 
     pub fn answered_in_json<T: Serialize>(self, value: &T) -> bool {
         if self.is_json() {
-            emit(value);
+            self.emit(value);
         }
         self.is_json()
     }
-}
 
-pub fn chosen(flag: bool) -> Format {
-    if flag || switched_on("FUNDAIA_JSON") {
-        Format::Json
-    } else {
-        Format::Human
+    pub fn emit<T: Serialize>(self, value: &T) {
+        println!("{}", self.written(value));
+    }
+
+    pub fn notice(self, shown: usize, message: &str, more: &str) {
+        if self.is_json() {
+            eprintln!(
+                "{}",
+                serde_json::json!({ "notice": { "message": message, "shown": shown, "more": more } })
+            );
+        } else {
+            eprintln!(
+                "  {}",
+                format!("{message} (`{more}`)").style(theme::muted())
+            );
+        }
+    }
+
+    pub fn written<T: Serialize>(self, value: &T) -> String {
+        match self {
+            Format::Json(Some(fields)) => {
+                let whole = serde_json::to_value(value)
+                    .expect("the DTOs serialise to JSON by construction");
+                if let Some(names) = fields.missing_in(&whole) {
+                    self.notice(
+                        0,
+                        "--fields no nombra ningún campo de esta respuesta",
+                        &names.join(","),
+                    );
+                }
+                fields.of(&whole).to_string()
+            }
+            _ => serde_json::to_string(value).expect("the DTOs serialise to JSON by construction"),
+        }
     }
 }
 
-pub fn emit<T: Serialize>(value: &T) {
-    println!(
-        "{}",
-        serde_json::to_string(value).expect("the DTOs serialise to JSON by construction")
-    );
+pub fn chosen(flag: bool, fields: Option<&str>) -> Format {
+    match fields {
+        Some(names) => Format::Json(Some(Box::leak(Box::new(Fields::read(names))))),
+        None if flag || asked_by_the_environment() => Format::Json(None),
+        None => Format::Human,
+    }
+}
+
+pub fn asked_by_the_environment() -> bool {
+    switched_on("FUNDAIA_JSON")
 }
 
 pub struct Lines {
@@ -53,14 +89,6 @@ impl Lines {
 
     pub fn line(&mut self, text: impl std::fmt::Display) {
         written(writeln!(self.out, "{text}"));
-    }
-
-    pub fn json<T: Serialize>(&mut self, value: &T) {
-        match serde_json::to_writer(&mut self.out, value) {
-            Err(error) if error.is_io() => written(Err(error.into())),
-            outcome => outcome.expect("the DTOs serialise to JSON by construction"),
-        }
-        written(self.out.write_all(b"\n"));
     }
 
     pub fn finish(mut self) {
@@ -120,7 +148,18 @@ mod tests {
 
     #[test]
     fn it_should_answer_json_when_the_flag_is_given() {
-        assert!(chosen(true).is_json());
+        assert!(chosen(true, None).is_json());
+    }
+
+    #[test]
+    fn it_should_answer_json_when_fields_are_chosen() {
+        assert!(chosen(false, Some("id")).is_json());
+    }
+
+    #[test]
+    fn it_should_print_only_the_fields_chosen() {
+        let row = serde_json::json!({ "id": 1, "name": "api" });
+        assert_eq!(chosen(true, Some("id")).written(&row), r#"{"id":1}"#);
     }
 
     fn refused() -> anyhow::Error {

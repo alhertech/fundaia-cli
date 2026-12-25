@@ -14,10 +14,6 @@ pub struct BoardFilter<'a> {
     pub search: Option<&'a str>,
 }
 
-pub(super) fn encoded(text: &str) -> String {
-    utf8_percent_encode(text, NON_ALPHANUMERIC).to_string()
-}
-
 pub(super) fn with_query(path: String, parts: &[(&str, Option<String>)]) -> String {
     let given: Vec<String> = parts
         .iter()
@@ -31,30 +27,30 @@ pub(super) fn with_query(path: String, parts: &[(&str, Option<String>)]) -> Stri
 }
 
 fn chat_of(project_id: &str) -> String {
-    format!("/api/infra/projects/{}/chat", encoded(project_id))
+    format!("/api/infra/projects/{}/chat", escaped(project_id))
 }
 
 fn channel_of(project_id: &str, channel: &str) -> String {
-    format!("{}/channels/{}", chat_of(project_id), encoded(channel))
+    format!("{}/channels/{}", chat_of(project_id), escaped(channel))
 }
 
 fn message_of(project_id: &str, message_id: &str) -> String {
-    format!("{}/messages/{}", chat_of(project_id), encoded(message_id))
+    format!("{}/messages/{}", chat_of(project_id), escaped(message_id))
 }
 
 fn board_of(project_id: &str) -> String {
-    format!("/api/infra/projects/{}/board", encoded(project_id))
+    format!("/api/infra/projects/{}/board", escaped(project_id))
 }
 
 fn card_of(project_id: &str, card: &str) -> String {
-    format!("{}/cards/{}", board_of(project_id), encoded(card))
+    format!("{}/cards/{}", board_of(project_id), escaped(card))
 }
 
 pub fn chat_messages_path(project_id: &str, channel: &str, query: &ChatPageQuery<'_>) -> String {
     with_query(
         format!("{}/messages", channel_of(project_id, channel)),
         &[
-            ("before", query.before.map(encoded)),
+            ("before", query.before.map(escaped)),
             ("limit", query.limit.map(|limit| limit.to_string())),
         ],
     )
@@ -64,10 +60,10 @@ pub fn board_path(project_id: &str, filter: &BoardFilter<'_>) -> String {
     with_query(
         board_of(project_id),
         &[
-            ("assignee", filter.assignee.map(encoded)),
-            ("label", filter.label.map(encoded)),
-            ("service", filter.service.map(encoded)),
-            ("q", filter.search.map(encoded)),
+            ("assignee", filter.assignee.map(escaped)),
+            ("label", filter.label.map(escaped)),
+            ("service", filter.service.map(escaped)),
+            ("q", filter.search.map(escaped)),
         ],
     )
 }
@@ -103,7 +99,7 @@ impl ApiClient {
         self.get_answer(&format!(
             "{}/search?q={}",
             chat_of(project_id),
-            encoded(words)
+            escaped(words)
         ))
         .await
     }

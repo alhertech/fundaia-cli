@@ -7,7 +7,7 @@ use tokio::time::sleep;
 use crate::api::client::ApiClient;
 use crate::api::models::InfraEvent;
 use crate::exit::classify;
-use crate::output::{self, Format};
+use crate::output::Format;
 use crate::render::table::short_sha;
 use crate::render::{sanitise, theme};
 
@@ -55,7 +55,7 @@ pub async fn run(
                     return;
                 }
                 if format.is_json() {
-                    output::emit(&event);
+                    format.emit(&event);
                     return;
                 }
                 if let Some(line) = describe(&event) {

@@ -7,10 +7,10 @@ use crate::api::client::ApiClient;
 use crate::api::models::email::{
     EmailAllowance, EmailOverview, EmailSubscription, EmailTotals, OutboundSmtp,
 };
-use crate::commands::analytics::grouped;
 use crate::commands::team::project_for;
 use crate::exit::Refused;
 use crate::output::Format;
+use crate::render::number::grouped;
 use crate::render::{sanitise, theme, time};
 
 #[derive(Args)]
@@ -318,10 +318,6 @@ pub async fn withdraw(
     Ok(())
 }
 
-fn count(value: u64) -> String {
-    grouped(value)
-}
-
 fn plan_heading(subscription: &EmailSubscription) -> String {
     if subscription.source.as_deref() == Some("separate") {
         let name = subscription
@@ -351,8 +347,8 @@ fn terms_lines(subscription: &EmailSubscription) -> Vec<String> {
             "Sin un plan de Fundaia, Correo solo escribe a las personas de tu espacio, a la dirección verificada de su cuenta, y a las direcciones de prueba (las que acaban en @prueba.fundaia.com).".to_owned(),
             format!(
                 "Hasta {} correos al mes y {} al día, desde un dominio verificado.",
-                count(allowance.emails_per_month.unwrap_or(0)),
-                count(allowance.emails_per_day.unwrap_or(0))
+                grouped(allowance.emails_per_month.unwrap_or(0)),
+                grouped(allowance.emails_per_day.unwrap_or(0))
             ),
             "Al llegar a un límite, el envío se para hasta el día o el mes siguiente.".to_owned(),
         ];
@@ -364,14 +360,14 @@ fn terms_lines(subscription: &EmailSubscription) -> Vec<String> {
     };
     let domains = match allowance.domains.unwrap_or(0) {
         1 => "un dominio".to_owned(),
-        many => format!("{} dominios", count(many)),
+        many => format!("{} dominios", grouped(many)),
     };
     let mut lines = vec![format!(
         "{whose} incluye {} correos al mes y {domains}.",
-        count(allowance.emails_per_month.unwrap_or(0))
+        grouped(allowance.emails_per_month.unwrap_or(0))
     )];
     if let Some(per_day) = allowance.emails_per_day {
-        lines.push(format!("Hasta {} al día.", count(per_day)));
+        lines.push(format!("Hasta {} al día.", grouped(per_day)));
     }
     lines.push(
         "Al llegar a un límite, el envío se para hasta el día o el periodo siguiente.".to_owned(),
@@ -388,8 +384,8 @@ fn kept_free_lines(allowance: &EmailAllowance) -> Vec<String> {
     vec![
         format!(
             "Este espacio conserva el Correo que tenía antes de que fuera incluido en los planes, con {} correos al mes, {} al día y un dominio.",
-            count(allowance.emails_per_month.unwrap_or(0)),
-            count(allowance.emails_per_day.unwrap_or(0))
+            grouped(allowance.emails_per_month.unwrap_or(0)),
+            grouped(allowance.emails_per_day.unwrap_or(0))
         ),
         "Lo conserva mientras no tenga un plan. Si contrata uno y después se da de baja o deja de pagar, solo podrá escribir a las personas del espacio y a las direcciones de prueba.".to_owned(),
     ]
@@ -509,7 +505,6 @@ mod tests {
     fn it_should_say_the_outbound_port_is_closed_for_direct_delivery() {
         let outbound = OutboundSmtp {
             port25: "blocked".to_owned(),
-            checked_at: None,
         };
         let lines = theme::silenced(|| transport_lines("direct", Some(&outbound)));
         assert!(lines[1].contains("puerto 25 de salida está cerrado"));
@@ -561,7 +556,6 @@ mod tests {
             emails_per_month: Some(10_000),
             emails_per_day: Some(1_000),
             domains: Some(10),
-            monthly_ceiling: Some(10_000),
             real_recipients: Some(true),
             ..Default::default()
         });

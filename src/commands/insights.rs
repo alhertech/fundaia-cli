@@ -3,18 +3,25 @@ use std::path::Path;
 use anyhow::{Context, Result};
 use owo_colors::{OwoColorize, Style};
 
+use self::cli::{DiagnoseArgs, GrepArgs};
 use crate::api::client::{ApiClient, LogSearch};
-use crate::api::models::{AttentionItem, AttentionProject, Deployment, NextStep};
+use crate::api::models::{AttentionItem, AttentionProject, Deployment, Diagnosis, NextStep};
+use crate::commands::evidence;
+use crate::commands::next::{command_for, with_commands};
 use crate::exit::Refused;
-use crate::output::{self, Format};
+use crate::output;
+use crate::output::Format;
 use crate::render::logs::{render_line, LineFormat};
 use crate::render::table::{truncate, Cell, Table};
 use crate::render::time::format_millis;
 use crate::render::{sanitise, theme};
 
+pub mod cli;
+
 pub async fn attention(client: &ApiClient, format: Format) -> Result<()> {
     let answer = client.attention().await?;
-    if format.answered_in_json(&answer.raw) {
+    if format.is_json() {
+        format.emit(&with_commands(answer.raw, client.environment()));
         return Ok(());
     }
 
@@ -42,6 +49,7 @@ pub async fn attention(client: &ApiClient, format: Format) -> Result<()> {
                 &item.severity,
                 &format!("{subject}{}", item.message),
                 item.next.as_ref(),
+                client.environment(),
             );
         }
         println!();
@@ -52,7 +60,8 @@ pub async fn attention(client: &ApiClient, format: Format) -> Result<()> {
 pub async fn health(client: &ApiClient, project_reference: &str, format: Format) -> Result<()> {
     let project = client.find_project(project_reference).await?;
     let answer = client.project_health(&project.id).await?;
-    if format.answered_in_json(&answer.raw) {
+    if format.is_json() {
+        format.emit(&with_commands(answer.raw, client.environment()));
         return Ok(());
     }
 
@@ -112,7 +121,7 @@ pub async fn health(client: &ApiClient, project_reference: &str, format: Format)
     Ok(())
 }
 
-pub async fn diagnose(
+async fn diagnose_service(
     client: &ApiClient,
     project_reference: &str,
     service_reference: &str,
@@ -120,86 +129,45 @@ pub async fn diagnose(
 ) -> Result<()> {
     let (_, service) = client.locate(project_reference, service_reference).await?;
     let answer = client.diagnosis(&service.id).await?;
-    if format.answered_in_json(&answer.raw) {
+    if format.is_json() {
+        format.emit(&with_commands(answer.raw, client.environment()));
         return Ok(());
     }
 
-    let diagnosis = &answer.body.diagnosis;
+    print_diagnosis(&service.name, &answer.body.diagnosis, client.environment());
+    Ok(())
+}
+
+pub fn print_diagnosis(service: &str, diagnosis: &Diagnosis, environment: Option<&str>) {
     println!();
     println!(
         "  {} {}: {}",
         "●".style(verdict_style(&diagnosis.verdict)),
-        sanitise::plain(&service.name).style(theme::strong()),
+        sanitise::plain(service).style(theme::strong()),
         verdict_word(&diagnosis.verdict).style(verdict_style(&diagnosis.verdict)),
     );
     println!("  {}", sanitise::plain(&diagnosis.summary));
     if !diagnosis.findings.is_empty() {
         println!();
         for finding in &diagnosis.findings {
-            print_finding(&finding.severity, &finding.message, finding.next.as_ref());
+            print_finding(
+                &finding.severity,
+                &finding.message,
+                finding.next.as_ref(),
+                environment,
+            );
         }
     }
     println!();
-    Ok(())
 }
 
-pub async fn audit_variables(
-    client: &ApiClient,
-    project_reference: &str,
-    format: Format,
-) -> Result<()> {
-    let project = client.find_project(project_reference).await?;
-    let answer = client.variable_audit(&project.id).await?;
-    if format.answered_in_json(&answer.raw) {
-        return Ok(());
-    }
+const LINES_FOUND: u32 = 100;
 
-    let problems = &answer.body.problems;
-    if problems.is_empty() {
-        println!(
-            "  {} Todas las referencias se resuelven.",
-            theme::CHECK.style(theme::success())
-        );
-        return Ok(());
-    }
+const MOST_LINES_FOUND: usize = 500;
 
-    let mut table = Table::new(&[
-        "variable",
-        "servicio",
-        "referencia",
-        "problema",
-        "sugerencia",
-    ]);
-    for problem in problems {
-        table.push(vec![
-            Cell::styled(&problem.key, theme::strong()),
-            Cell::plain(problem.service.as_deref().unwrap_or("compartida")),
-            Cell::plain(truncate(&problem.reference, 50)),
-            Cell::styled(problem_word(&problem.kind), theme::danger()),
-            Cell::plain(problem.suggestion.as_deref().unwrap_or("")),
-        ]);
-    }
-    table.print();
-    Ok(())
-}
-
-pub struct GrepQuery<'a> {
-    pub text: &'a str,
-    pub service: Option<&'a str>,
-    pub level: Option<&'a str>,
-    pub stream: Option<&'a str>,
-    pub hours: Option<u32>,
-    pub limit: Option<u32>,
-}
-
-pub async fn grep(
-    client: &ApiClient,
-    project_reference: &str,
-    query: GrepQuery<'_>,
-    format: Format,
-) -> Result<()> {
-    let project = client.find_project(project_reference).await?;
-    let service_id = match query.service {
+pub async fn grep(client: &ApiClient, args: &GrepArgs, format: Format) -> Result<()> {
+    let project = client.find_project(&args.project).await?;
+    let service_id = match args.service.as_deref() {
         Some(reference) => Some(client.find_service(&project.id, reference).await?.id),
         None => None,
     };
@@ -208,15 +176,23 @@ pub async fn grep(
         .search_logs(
             &project.id,
             &LogSearch {
-                text: query.text,
+                text: &args.text,
                 service_environment_id: service_id.as_deref(),
-                level: query.level,
-                stream: query.stream,
-                hours: query.hours,
-                limit: query.limit,
+                level: args.level.as_deref(),
+                stream: args.stream.as_deref(),
+                hours: args.hours,
+                limit: args.limit,
             },
         )
         .await?;
+    let most = args.limit.unwrap_or(LINES_FOUND) as usize;
+    if answer.body.lines.len() >= most {
+        format.notice(
+            most,
+            "puede haber más líneas que contengan ese texto",
+            &format!("--limit {}", (most * 5).min(MOST_LINES_FOUND)),
+        );
+    }
     if format.answered_in_json(&answer.raw) {
         return Ok(());
     }
@@ -227,8 +203,8 @@ pub async fn grep(
             "{}",
             format!(
                 "Ninguna línea contiene \"{}\" en las últimas {} horas.",
-                sanitise::plain(query.text),
-                query.hours.unwrap_or(24)
+                sanitise::plain(&args.text),
+                args.hours.unwrap_or(24)
             )
             .style(theme::muted())
         );
@@ -351,7 +327,7 @@ pub async fn export(
         .with_context(|| format!("could not write {target}"))?;
 
     if format.is_json() {
-        output::emit(&serde_json::json!({ "file": target, "bytes": pretty.len() }));
+        format.emit(&serde_json::json!({ "file": target, "bytes": pretty.len() }));
         return Ok(());
     }
     println!("Guardado en {target} ({} KB).", pretty.len().div_ceil(1024));
@@ -577,14 +553,21 @@ fn next_hint(next: &NextStep) -> String {
     hint
 }
 
-fn print_finding(severity: &str, message: &str, next: Option<&NextStep>) {
+fn print_finding(
+    severity: &str,
+    message: &str,
+    next: Option<&NextStep>,
+    environment: Option<&str>,
+) {
     let (mark, style) = severity_mark(severity);
     println!("    {} {}", mark.style(style), sanitise::plain(message));
     if let Some(next) = next {
         println!(
             "      {} {}",
             theme::ARROW.style(theme::muted()),
-            next_hint(next).style(theme::muted())
+            command_for(next, environment)
+                .map_or_else(|| next_hint(next), |command| sanitise::plain(&command))
+                .style(theme::muted())
         );
     }
 }
@@ -627,14 +610,6 @@ fn verdict_style(verdict: &str) -> Style {
     }
 }
 
-fn problem_word(kind: &str) -> &str {
-    match kind {
-        "missing_service" => "no existe el servicio",
-        "missing_key" => "no existe la clave",
-        other => other,
-    }
-}
-
 fn status_style(status: u16) -> Style {
     match status {
         0..=399 => theme::success(),
@@ -650,83 +625,36 @@ fn match_label(service: &str, deployment: Option<u32>) -> String {
     }
 }
 
-pub async fn import(
-    client: &ApiClient,
-    file: &str,
-    name: Option<&str>,
-    workspace_reference: Option<&str>,
-    deploy: bool,
-    format: Format,
-) -> Result<()> {
-    let text = std::fs::read_to_string(Path::new(file))
-        .with_context(|| format!("could not read {file}"))?;
-    let manifest: serde_json::Value = serde_json::from_str(&text).map_err(|_| {
-        Refused::invalid(format!("{file} no es JSON. Exporta el proyecto de nuevo"))
-    })?;
-    let workspace = match workspace_reference {
-        Some(reference) => Some(client.find_workspace(Some(reference)).await?.id),
-        None => None,
-    };
-    let answer = client
-        .import_project(&manifest, name, workspace.as_deref(), deploy)
-        .await?;
-
-    if format.answered_in_json(&answer.raw) {
-        return Ok(());
-    }
-
-    let result = &answer.body;
-    println!(
-        "  {} {} importado",
-        theme::CHECK.style(theme::success()),
-        sanitise::plain(&result.project.name).style(theme::strong())
-    );
-    for service in &result.services {
-        let mark = if service.status == "skipped" {
-            theme::CROSS.style(theme::danger()).to_string()
-        } else {
-            theme::CHECK.style(theme::success()).to_string()
-        };
-        let why = service
-            .reason
-            .as_deref()
-            .map(|reason| format!(": {}", sanitise::plain(reason)))
-            .unwrap_or_default();
-        println!(
-            "    {mark} {}{}",
-            sanitise::plain(&service.name),
-            why.style(theme::muted())
-        );
-        for note in &service.notes {
-            println!("        {}", sanitise::plain(note).style(theme::muted()));
+pub async fn diagnose(client: &ApiClient, args: &DiagnoseArgs, format: Format) -> Result<()> {
+    match args.service.as_deref() {
+        Some(service) if args.evidence => {
+            evidence::gather(client, &args.project, service, format).await
         }
+        Some(service) => diagnose_service(client, &args.project, service, format).await,
+        None => health(client, &args.project, format).await,
     }
-    if !result.missing_secrets.is_empty() {
-        println!();
-        println!("  El manifiesto no lleva estos secretos.");
-        for missing in &result.missing_secrets {
-            let command = match &missing.service {
-                Some(service) => format!(
-                    "fundaia vars set {} {} {} … --secret",
-                    result.project.slug,
-                    sanitise::plain(service),
-                    sanitise::plain(&missing.key)
-                ),
-                None => format!(
-                    "fundaia shared set {} {} … --secret",
-                    result.project.slug,
-                    sanitise::plain(&missing.key)
-                ),
-            };
-            println!("    {}", command.style(theme::muted()));
-        }
-    }
-    Ok(())
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn item(project: &str, severity: &str, message: &str) -> AttentionItem {
+        AttentionItem {
+            project: AttentionProject {
+                id: project.to_owned(),
+                name: project.to_owned(),
+            },
+            service: None,
+            severity: severity.to_owned(),
+            message: message.to_owned(),
+            next: None,
+        }
+    }
+
+    fn history() -> Vec<Deployment> {
+        vec![deployment(12), deployment(11), deployment(10)]
+    }
 
     fn deployment(number: u32) -> Deployment {
         Deployment {
@@ -740,25 +668,6 @@ mod tests {
             created_at: "2026-09-20T10:00:00.000Z".to_owned(),
             finished_at: None,
             no_cache: false,
-        }
-    }
-
-    fn history() -> Vec<Deployment> {
-        vec![deployment(12), deployment(11), deployment(10)]
-    }
-
-    fn item(project: &str, severity: &str, message: &str) -> AttentionItem {
-        AttentionItem {
-            project: AttentionProject {
-                id: project.to_owned(),
-                name: project.to_owned(),
-                slug: project.to_owned(),
-            },
-            service: None,
-            code: "x".to_owned(),
-            severity: severity.to_owned(),
-            message: message.to_owned(),
-            next: None,
         }
     }
 

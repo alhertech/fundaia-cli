@@ -49,7 +49,7 @@ impl ApiClient {
             Method::DELETE,
             &self.released(&format!(
                 "/api/infra/projects/{project_id}/variables/{}?scope={scope}{environment}",
-                utf8_percent_encode(key, NON_ALPHANUMERIC)
+                escaped(key)
             )),
             None::<&()>,
         )

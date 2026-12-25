@@ -1,11 +1,10 @@
-use std::path::{Path, PathBuf};
-use std::time::{SystemTime, UNIX_EPOCH};
-
 use serde::{Deserialize, Serialize};
 
-use crate::config::config_path;
+use crate::stamps;
 
 const KEPT: usize = 50;
+
+const FILE: &str = "versions.toml";
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Seen {
@@ -21,65 +20,41 @@ struct Log {
 }
 
 pub fn record(version: &str) {
-    let Some(path) = log_path() else { return };
+    let Some(path) = stamps::path_of(FILE) else {
+        return;
+    };
 
-    let mut log = read(&path);
+    let mut log: Log = stamps::read(&path);
     if log.seen.last().is_some_and(|last| last.version == version) {
         return;
     }
 
     log.seen.push(Seen {
         version: version.to_owned(),
-        at: now_seconds(),
+        at: stamps::now_seconds(),
     });
 
     if log.seen.len() > KEPT {
         log.seen.drain(..log.seen.len() - KEPT);
     }
 
-    write(&path, &log);
+    stamps::write(&path, &log);
 }
 
 pub fn seen() -> Vec<Seen> {
-    let Some(path) = log_path() else {
+    let Some(path) = stamps::path_of(FILE) else {
         return Vec::new();
     };
 
-    let mut history = read(&path).seen;
+    let mut history = stamps::read::<Log>(&path).seen;
     history.reverse();
     history
 }
 
-fn read(path: &Path) -> Log {
-    std::fs::read_to_string(path)
-        .ok()
-        .and_then(|text| basic_toml::from_str(&text).ok())
-        .unwrap_or_default()
-}
-
-fn write(path: &Path, log: &Log) -> Option<()> {
-    let directory = path.parent()?;
-    std::fs::create_dir_all(directory).ok()?;
-    std::fs::write(path, basic_toml::to_string(log).ok()?).ok()
-}
-
-fn log_path() -> Option<PathBuf> {
-    Some(beside(&config_path().ok()?))
-}
-
-fn beside(config: &Path) -> PathBuf {
-    config.with_file_name("versions.toml")
-}
-
-fn now_seconds() -> u64 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|since| since.as_secs())
-        .unwrap_or(0)
-}
-
 #[cfg(test)]
 mod tests {
+    use std::path::{Path, PathBuf};
+
     use super::*;
 
     fn log_of(versions: &[&str]) -> Log {
@@ -144,7 +119,7 @@ mod tests {
     #[test]
     fn it_should_keep_the_log_beside_the_profiles() {
         assert_eq!(
-            beside(Path::new("/somewhere/fundaia/config.toml")),
+            stamps::beside(Path::new("/somewhere/fundaia/config.toml"), FILE),
             PathBuf::from("/somewhere/fundaia/versions.toml"),
         );
     }

@@ -25,10 +25,16 @@ impl ApiClient {
     }
 
     pub async fn projects(&self) -> Result<Vec<Project>> {
-        Ok(self
+        let projects = self
             .get::<ProjectsPage>("/api/infra/projects")
             .await?
-            .projects)
+            .projects;
+        self.foresight.learn_projects(
+            projects
+                .iter()
+                .map(|project| [project.id(), project.slug(), project.name()]),
+        );
+        Ok(projects)
     }
 
     pub async fn find_project(&self, reference: &str) -> Result<Project> {
@@ -48,11 +54,19 @@ impl ApiClient {
     }
 
     pub async fn services(&self, project_id: &str) -> Result<ServicesPage> {
-        self.get(&format!(
-            "/api/infra/projects/{project_id}/services{}",
-            self.environment_query('?')
-        ))
-        .await
+        let page: ServicesPage = self
+            .get(&services_path(
+                project_id,
+                self.environment().unwrap_or_default(),
+            ))
+            .await?;
+        self.foresight.learn_services(
+            project_id,
+            page.services
+                .iter()
+                .map(|service| [service.id(), service.slug(), service.name()]),
+        );
+        Ok(page)
     }
 
     pub async fn canvas(&self, project_id: &str) -> Result<Canvas> {
@@ -168,7 +182,7 @@ impl ApiClient {
     pub async fn delete_project(&self, project_id: &str, confirmation: &str) -> Result<Deletion> {
         self.delete_answered(&format!(
             "/api/infra/projects/{project_id}?confirm={}",
-            utf8_percent_encode(confirmation, NON_ALPHANUMERIC)
+            escaped(confirmation)
         ))
         .await
     }

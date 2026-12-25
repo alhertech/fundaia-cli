@@ -1,4 +1,4 @@
-use super::team::{encoded, with_query};
+use super::team::with_query;
 use super::*;
 use crate::api::models::email::*;
 
@@ -21,8 +21,8 @@ pub struct EmailPage<'a> {
 impl EmailPage<'_> {
     fn query(&self) -> [(&'static str, Option<String>); 4] {
         [
-            ("search", self.search.map(encoded)),
-            ("before", self.before.map(encoded)),
+            ("search", self.search.map(escaped)),
+            ("before", self.before.map(escaped)),
             ("offset", self.offset.map(|offset| offset.to_string())),
             ("limit", self.limit.map(|limit| limit.to_string())),
         ]
@@ -30,11 +30,11 @@ impl EmailPage<'_> {
 }
 
 fn email_of(project_id: &str) -> String {
-    format!("/api/infra/projects/{}/email", encoded(project_id))
+    format!("/api/infra/projects/{}/email", escaped(project_id))
 }
 
 fn one_of(project_id: &str, collection: &str, id: &str) -> String {
-    format!("{}/{collection}/{}", email_of(project_id), encoded(id))
+    format!("{}/{collection}/{}", email_of(project_id), escaped(id))
 }
 
 fn attachment_path(project_id: &str, collection: &str, id: &str, position: u32) -> String {
@@ -45,7 +45,7 @@ fn attachment_path(project_id: &str, collection: &str, id: &str, position: u32) 
 }
 
 fn workspace_email_of(workspace_id: &str) -> String {
-    format!("/api/infra/workspaces/{}/email", encoded(workspace_id))
+    format!("/api/infra/workspaces/{}/email", escaped(workspace_id))
 }
 
 fn email_withdrawal_path(workspace_id: &str) -> String {
@@ -55,7 +55,7 @@ fn email_withdrawal_path(workspace_id: &str) -> String {
 fn email_portal_path(workspace_id: &str, project_id: Option<&str>) -> String {
     with_query(
         format!("{}/portal", workspace_email_of(workspace_id)),
-        &[("project", project_id.map(encoded))],
+        &[("project", project_id.map(escaped))],
     )
 }
 
@@ -63,9 +63,9 @@ fn email_messages_path(project_id: &str, filter: &EmailFilter<'_>) -> String {
     with_query(
         format!("{}/messages", email_of(project_id)),
         &[
-            ("status", filter.status.map(encoded)),
-            ("search", filter.search.map(encoded)),
-            ("before", filter.before.map(encoded)),
+            ("status", filter.status.map(escaped)),
+            ("search", filter.search.map(escaped)),
+            ("before", filter.before.map(escaped)),
             ("limit", filter.limit.map(|limit| limit.to_string())),
         ],
     )
@@ -341,7 +341,7 @@ impl ApiClient {
             &format!(
                 "{}/contacts/{}",
                 one_of(project_id, "audiences", audience_id),
-                encoded(contact)
+                escaped(contact)
             ),
             Some(change),
         )
@@ -357,7 +357,7 @@ impl ApiClient {
         self.delete(&format!(
             "{}/contacts/{}",
             one_of(project_id, "audiences", audience_id),
-            encoded(contact)
+            escaped(contact)
         ))
         .await
     }
@@ -618,7 +618,7 @@ impl ApiClient {
             &format!(
                 "{}/deliveries/{}/retry",
                 one_of(project_id, "webhooks", webhook_id),
-                encoded(delivery_id)
+                escaped(delivery_id)
             ),
             &serde_json::json!({}),
         )

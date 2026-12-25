@@ -118,7 +118,7 @@ impl ApiClient {
 }
 
 fn search_query(search: &LogSearch<'_>) -> String {
-    let mut query = format!("?q={}", utf8_percent_encode(search.text, NON_ALPHANUMERIC));
+    let mut query = format!("?q={}", escaped(search.text));
     let pairs = [
         ("service", search.service_environment_id.map(str::to_owned)),
         ("level", search.level.map(str::to_owned)),
@@ -128,10 +128,7 @@ fn search_query(search: &LogSearch<'_>) -> String {
     ];
     for (name, value) in pairs {
         if let Some(value) = value {
-            query.push_str(&format!(
-                "&{name}={}",
-                utf8_percent_encode(&value, NON_ALPHANUMERIC)
-            ));
+            query.push_str(&format!("&{name}={}", escaped(&value)));
         }
     }
     query

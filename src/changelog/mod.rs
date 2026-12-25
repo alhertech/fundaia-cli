@@ -51,13 +51,19 @@ pub fn only(releases: Vec<Release>, wanted: &str) -> Option<Release> {
 }
 
 pub fn since(releases: Vec<Release>, floor: &str) -> Vec<Release> {
+    newer_than(releases, floor, |release| &release.version)
+}
+
+pub fn newer_than<T>(releases: Vec<T>, floor: &str, version_of: impl Fn(&T) -> &str) -> Vec<T> {
     let Some(floor) = Version::parse(floor.trim().trim_start_matches('v')) else {
         return Vec::new();
     };
 
     releases
         .into_iter()
-        .filter(|release| Version::parse(&release.version).is_some_and(|version| version > floor))
+        .filter(|release| {
+            Version::parse(version_of(release)).is_some_and(|version| version > floor)
+        })
         .collect()
 }
 

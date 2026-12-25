@@ -1,23 +1,36 @@
 use anyhow::Result;
+use clap::Args;
 use owo_colors::OwoColorize;
 
 use crate::api::client::ApiClient;
 use crate::api::models::{BulkAnswer, BulkRow};
+use crate::commands::flags::ReleaseFlags;
 use crate::exit;
 use crate::output::Format;
-use crate::render::sanitise;
 use crate::render::table::{Cell, Table};
-use crate::render::theme;
+use crate::render::{sanitise, theme};
 
-pub async fn run(
-    client: &ApiClient,
-    action: &str,
-    project_reference: &str,
-    services: &[String],
-    format: Format,
-) -> Result<()> {
-    let project = client.find_project(project_reference).await?;
-    let answer = client.bulk(&project.id, action, services).await?;
+#[derive(Args)]
+pub struct BulkArgs {
+    /// What to do to each of them.
+    #[arg(value_parser = ["deploy", "restart", "sleep", "wake"])]
+    pub action: String,
+
+    pub project: String,
+
+    /// The services, by name, slug or id. All of them when omitted.
+    pub services: Vec<String>,
+
+    #[command(flatten)]
+    pub release: ReleaseFlags,
+}
+
+pub async fn run(client: &ApiClient, args: &BulkArgs, format: Format) -> Result<()> {
+    let client = &args.release.applied_to(client);
+    let project = client.find_project(&args.project).await?;
+    let answer = client
+        .bulk(&project.id, &args.action, &args.services)
+        .await?;
 
     if format.answered_in_json(&answer.raw) {
         return outcome(&answer.body);
@@ -117,9 +130,7 @@ mod tests {
         BulkAnswer {
             action: "deploy".to_owned(),
             environment: BulkEnvironment {
-                id: "env_1".to_owned(),
                 name: "production".to_owned(),
-                slug: "production".to_owned(),
             },
             started,
             refused,
@@ -129,7 +140,6 @@ mod tests {
 
     fn row(deployment: Option<u32>, reason: Option<&str>) -> BulkRow {
         BulkRow {
-            service_environment_id: "sve_1".to_owned(),
             name: "web".to_owned(),
             outcome: if deployment.is_some() {
                 "started".to_owned()
@@ -137,10 +147,7 @@ mod tests {
                 "refused".to_owned()
             },
             reason: reason.map(str::to_owned),
-            deployment: deployment.map(|number| BulkDeployment {
-                id: "dep_1".to_owned(),
-                number,
-            }),
+            deployment: deployment.map(|number| BulkDeployment { number }),
         }
     }
 

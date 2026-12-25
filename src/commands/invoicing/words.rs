@@ -1,7 +1,7 @@
 use crate::api::models::invoicing::{InvoiceJobKind, InvoiceStanding, TaxTreatment};
-use crate::render::sanitise;
+use crate::render::number::thousands;
 use crate::render::table::Cell;
-use crate::render::theme;
+use crate::render::{sanitise, theme};
 
 const MICROS_PER_CENT: u64 = 10_000;
 
@@ -16,21 +16,9 @@ pub fn amount_words(micros: i64, currency: &str) -> String {
     let rest = cents % CENTS_PER_UNIT;
     format!(
         "{sign}{},{rest:02} {}",
-        grouped(units),
+        thousands(units),
         currency_symbol(currency)
     )
-}
-
-fn grouped(units: u64) -> String {
-    let digits = units.to_string();
-    let mut written = String::with_capacity(digits.len() + digits.len() / 3);
-    for (index, digit) in digits.chars().enumerate() {
-        if index > 0 && (digits.len() - index).is_multiple_of(3) {
-            written.push('.');
-        }
-        written.push(digit);
-    }
-    written
 }
 
 fn currency_symbol(currency: &str) -> String {

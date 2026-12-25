@@ -5,7 +5,7 @@ use crate::api::client::ApiClient;
 use crate::api::models::dns::{DnsAutomation, DomainAutomation};
 use crate::api::models::Domain;
 use crate::commands::dns::provider_name;
-use crate::commands::read::print_domain_steps;
+use crate::commands::domains::print_domain_steps;
 use crate::output::Format;
 use crate::render::{sanitise, theme};
 

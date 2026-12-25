@@ -5,16 +5,20 @@ GitHub repository, a container image, a catalogue component or an uploaded archi
 one builds an image, starts a container and publishes it at `<project>-<service>` under the
 platform's domain.
 
-This is the orientation. `fundaia schema --json` is the surface (every command, every argument,
-every exit code), and `fundaia <command> --help` explains one properly.
+This is the orientation. `fundaia schema --brief --json` lists every command in one line, and
+`fundaia schema <command> --json` has the arguments of one: read it before guessing a flag.
 
 ## The contract
 
 - **`--json` on anything, or `FUNDAIA_JSON=1` once.** One compact value on stdout, on one line.
   On a stream (`logs`, `watch`) one object per line as they arrive. A write confirms by its exit
   code and prints nothing.
+- **`--fields number,status` keeps only those fields** (`service.name` goes inside one) and implies
+  `--json`. Lists are cut by default (`history` 15, `incidents` 25, `logs` 100 lines); a cut answer
+  says so on stderr, `{ notice: { message, shown, more } }`, and `more` is the option that widens it.
 - **A failure is one object on stderr**, carrying the platform's own `code`, the same word an
   MCP tool error carries: `{ error: { code, message, exit, retryable, causes?, hint? } }`.
+  Arguments that do not parse add `usage` and, when it can be told, `suggestion`: the command corrected.
 - **The exit code says which kind of failure it was**, before anything is read. `3` is nothing by
   that name, `4` a refusal, `5` no token, `6` no reach, `7` a name taken, a deployment running or
   a frozen environment (`--force` deploys anyway), `8` a rate limit, `9` GitHub or the machine,
@@ -31,20 +35,17 @@ every exit code), and `fundaia <command> --help` explains one properly.
 - **`--url` and `--token` take an instance and a credential** without saving either, which is how
   this runs in CI and in a container. A saved token stays with its host: pointing `--url` at a
   different one refuses unless `--token` comes with it.
-- **Names are how a person says them**: the id, the slug or the name on screen. You never need to
-  list something to find an id. An ambiguous name is an error rather than a guess.
 
 ## Start here
 
 1. **`fundaia status`** is the whole instance in one answer. Ask before naming anything: a name
    invented without looking answers `not_found` and teaches nothing.
 2. **`fundaia deploy` waits.** It comes back when the pipeline is over, non-zero when it failed,
-   with the lines that explain it. Reading logs is for looking further, not for finding out
-   whether it worked.
-3. **When something is wrong, ask before reading logs.** `fundaia attention` lists what is broken
-   everywhere, worst first, each with the next call; `fundaia diagnose <project> <service>` says
-   which stage stopped and why. Then ask for that step alone: `fundaia logs --step build`, or
-   `fundaia grep <project> <text>` when you have an error and no service.
+   with the lines that explain it (`log` in the JSON).
+3. **When something is wrong, ask once.** `fundaia attention` lists what is broken everywhere,
+   worst first, each with `next.command`. `fundaia diagnose <project> <service> --evidence` answers in
+   one call the verdict, the last deployments, the log of the step that failed, the incidents and the
+   usage. `fundaia grep <project> <text>` is for an error whose service you do not know.
 
 ## What is true here
 
@@ -101,9 +102,8 @@ every exit code), and `fundaia <command> --help` explains one properly.
 ## If you speak MCP, stop reading
 
 The same capabilities are tools on the instance itself: `https://<instance>/api/infra/mcp`,
-Streamable HTTP, the same `Authorization: Bearer fdi_…`, tool for tool with this binary. There is
-nothing to install and no argument shapes to learn. This command line is for a shell: a CI job, a
-`Containerfile`, an agent that has a terminal and no MCP client.
+Streamable HTTP, the same `Authorization: Bearer fdi_…`, tool for tool with this binary. This
+command line is for a shell: a CI job, or an agent with a terminal and no MCP client.
 
 `https://<instance>/agent.md` is this briefing as the platform serves it, and
 `https://<instance>/api/infra/agent` is the same in fields.

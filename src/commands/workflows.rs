@@ -8,11 +8,14 @@ use owo_colors::OwoColorize;
 use crate::api::client::ApiClient;
 use crate::api::models::{WorkflowJob, WorkflowLogLine, WorkflowRun};
 use crate::exit::DeploymentFailed;
-use crate::output::{self, Format};
+use crate::output;
+use crate::output::Format;
 use crate::render::progress::ProgressLine;
 use crate::render::table::{short_sha, truncate, Cell, Table};
 use crate::render::time::{format_millis, relative_time};
 use crate::render::{sanitise, theme};
+
+pub mod cli;
 
 pub async fn list(
     client: &ApiClient,
@@ -248,7 +251,7 @@ pub async fn wait(client: &ApiClient, run_id: &str, timeout: u64, format: Format
         if failed_job.is_some() {
             body["failedJobTail"] = serde_json::to_value(&tail)?;
         }
-        output::emit(&body);
+        format.emit(&body);
     } else {
         print_run(run);
         if let Some(job) = failed_job {
@@ -442,7 +445,7 @@ pub async fn artifact(
         .await?;
 
     if format.is_json() {
-        output::emit(&serde_json::json!({ "jobId": job_id, "file": target, "bytes": bytes }));
+        format.emit(&serde_json::json!({ "jobId": job_id, "file": target, "bytes": bytes }));
         return Ok(());
     }
     println!("Guardado en {target} ({} KB).", bytes / 1024);

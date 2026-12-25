@@ -54,7 +54,7 @@ impl ApiClient {
             Method::DELETE,
             &format!(
                 "/api/infra/projects/{project_id}/freezes/{}",
-                utf8_percent_encode(freeze_id, NON_ALPHANUMERIC)
+                escaped(freeze_id)
             ),
             None::<&()>,
         )
@@ -77,7 +77,7 @@ impl ApiClient {
             Method::PUT,
             &format!(
                 "/api/infra/projects/{project_id}/environments/{}/protection",
-                utf8_percent_encode(environment, NON_ALPHANUMERIC)
+                escaped(environment)
             ),
             Some(&serde_json::Value::Object(body)),
         )
@@ -113,7 +113,7 @@ impl ApiClient {
     ) -> Result<serde_json::Value> {
         self.delete_for(&format!(
             "/api/infra/services/{service_environment_id}/scheduled-actions/{}",
-            utf8_percent_encode(action_id, NON_ALPHANUMERIC)
+            escaped(action_id)
         ))
         .await
     }
@@ -142,7 +142,7 @@ impl ApiClient {
     ) -> Result<serde_json::Value> {
         self.delete_for(&format!(
             "/api/infra/projects/{project_id}/auto-promotions/{}",
-            utf8_percent_encode(rule_id, NON_ALPHANUMERIC)
+            escaped(rule_id)
         ))
         .await
     }

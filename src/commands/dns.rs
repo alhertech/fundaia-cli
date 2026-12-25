@@ -1,4 +1,4 @@
-use std::io::{IsTerminal, Read};
+use std::io::IsTerminal;
 
 use anyhow::{Context, Result};
 use owo_colors::OwoColorize;
@@ -10,6 +10,8 @@ use crate::exit::Refused;
 use crate::output::Format;
 use crate::render::table::{Cell, Table};
 use crate::render::{sanitise, theme, time};
+
+pub mod cli;
 
 const CONNECTIONS_PAGE: &str = "/conexiones";
 
@@ -270,20 +272,13 @@ async fn connect_with_token(client: &ApiClient, provider: &str, format: Format) 
 }
 
 fn read_token(format: Format) -> Result<String> {
-    let stdin = std::io::stdin();
-    let typed = if stdin.is_terminal() {
+    let typed = if std::io::stdin().is_terminal() {
         if !format.is_json() {
             eprint!("  Token de API de Cloudflare (no se ve al escribir): ");
         }
         rpassword::read_password().context("no se pudo leer el token del teclado")?
     } else {
-        let mut text = String::new();
-        stdin
-            .lock()
-            .take(LONGEST_TOKEN + 1)
-            .read_to_string(&mut text)
-            .context("no se pudo leer el token de la entrada estándar")?;
-        text
+        crate::input::everything("el token")?
     };
     token_from(&typed)
 }

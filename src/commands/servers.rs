@@ -3,18 +3,18 @@ use std::time::Duration;
 use anyhow::Result;
 use owo_colors::OwoColorize;
 
+use self::cli::ServerAddArgs;
 use crate::api::client::{ApiClient, NewServer};
 use crate::api::models::{
     ConnectionTest, EnvironmentMove, RebalancePlan, Server, ServerCapacity, ServerMetricPoint,
 };
-use crate::commands::read::sparkline;
+use crate::commands::consumption::sparkline;
 use crate::exit;
 use crate::output::Format;
-use crate::render::number;
-use crate::render::sanitise;
 use crate::render::table::{Cell, Table};
-use crate::render::theme;
-use crate::render::time;
+use crate::render::{number, sanitise, theme, time};
+
+pub mod cli;
 
 const MOVE_POLL: Duration = Duration::from_secs(2);
 
@@ -155,24 +155,15 @@ pub async fn show(client: &ApiClient, server: &str, format: Format) -> Result<()
     Ok(())
 }
 
-pub struct ServerRequest<'a> {
-    pub name: &'a str,
-    pub connection: &'a str,
-    pub address: &'a str,
-    pub identity: Option<&'a str>,
-    pub region: Option<&'a str>,
-    pub labels: &'a [String],
-}
-
-pub async fn add(client: &ApiClient, request: ServerRequest<'_>, format: Format) -> Result<()> {
+pub async fn add(client: &ApiClient, args: &ServerAddArgs, format: Format) -> Result<()> {
     let answer = client
         .add_server(&NewServer {
-            name: request.name,
-            connection: request.connection,
-            address: request.address,
-            identity: request.identity,
-            region: request.region,
-            labels: request.labels,
+            name: &args.name,
+            connection: &args.connection,
+            address: &args.address,
+            identity: args.identity.as_deref(),
+            region: args.region.as_deref(),
+            labels: &args.labels,
         })
         .await?;
     if format.answered_in_json(&answer.raw) {
@@ -816,16 +807,12 @@ mod tests {
             name: "madrid".to_owned(),
             primary: false,
             address: "10.0.0.5".to_owned(),
-            region: None,
             labels: Vec::new(),
             status: status.to_owned(),
             schedulable,
             draining,
-            connection: None,
             capacity: None,
-            last_seen_at: None,
             last_error: None,
-            failover: true,
             environments: None,
             containers: None,
         }
@@ -869,7 +856,6 @@ mod tests {
 
     fn point(used: u64, total: u64) -> ServerMetricPoint {
         ServerMetricPoint {
-            at: "2026-10-16T10:00:00.000Z".to_owned(),
             memory_used_mb: used,
             memory_total_mb: total,
             memory_used_percent: None,
@@ -892,12 +878,8 @@ mod tests {
     #[test]
     fn it_should_show_where_a_rebalance_takes_each_server() {
         let plan = RebalancePlan {
-            threshold: 15,
-            spread_before: Some(50),
-            spread_after: Some(10),
             summary: String::new(),
             servers: vec![crate::api::models::ServerPressure {
-                id: "local".to_owned(),
                 name: "principal".to_owned(),
                 before: 80,
                 after: 55,
