@@ -274,3 +274,43 @@ fn cut_short(program: &Path) -> String {
     let output = child.wait_with_output().expect("the command ends");
     String::from_utf8_lossy(&output.stderr).into_owned()
 }
+
+#[test]
+fn it_should_not_take_the_address_of_a_webhook_for_the_instance() {
+    let instance = shop();
+    instance.run(&["webhook", "add", "tienda", "https://hooks.example.test/x"]);
+    assert_eq!(
+        instance.body_of("POST", "/api/infra/projects/prj_tienda000001/webhooks")["url"],
+        "https://hooks.example.test/x"
+    );
+}
+
+#[test]
+fn it_should_change_the_name_of_a_monitor_and_nothing_else() {
+    let instance = shop();
+    instance.run(&["monitors", "edit", "tienda", "web", "--name", "nuevo"]);
+    assert_eq!(
+        instance.body_of("PATCH", "/api/infra/projects/prj_tienda000001/monitors/web"),
+        serde_json::json!({ "name": "nuevo" })
+    );
+}
+
+#[test]
+fn it_should_rename_the_environment_it_names_and_not_the_one_it_works_in() {
+    let instance = shop();
+    instance.run(&[
+        "--env",
+        "production",
+        "env",
+        "rename",
+        "tienda",
+        "staging",
+        "pruebas",
+    ]);
+    assert!(instance
+        .request(
+            "PATCH",
+            "/api/infra/projects/prj_tienda000001/environments/staging"
+        )
+        .is_some());
+}

@@ -10,6 +10,7 @@ use crate::render::theme;
 #[derive(Args)]
 pub struct UseArgs {
     /// The profile's name, as `fundaia profiles` lists it.
+    #[arg(id = "saved_profile", value_name = "PROFILE")]
     pub profile: String,
 }
 

@@ -15,8 +15,8 @@ pub enum MonitorCommand {
     /// days and the response time of the last day.
     Show { project: String, monitor: String },
 
-    /// Check a service's path, any public http(s) address with --url, or wait
-    /// for the pings of a cron job with --heartbeat.
+    /// Check a service's path, any public http(s) address with --endpoint, or
+    /// wait for the pings of a cron job with --heartbeat.
     ///
     /// A heartbeat prints its secret ping address once, with snippets for
     /// crontab, the exit code and GitHub Actions.
@@ -58,12 +58,13 @@ pub enum MonitorCommand {
 pub struct MonitorAddArgs {
     pub project: String,
 
-    /// The service to check. Leave it out and pass --url to check any address.
+    /// The service to check. Leave it out and pass --endpoint to check any
+    /// address.
     pub service: Option<String>,
 
     /// Any public http:// or https:// address, instead of a service.
-    #[arg(long, conflicts_with = "service")]
-    pub url: Option<String>,
+    #[arg(long, value_name = "URL", conflicts_with = "service")]
+    pub endpoint: Option<String>,
 
     /// The path to ask the service for, e.g. /health. / by default.
     #[arg(long)]
@@ -105,7 +106,7 @@ pub struct MonitorAddArgs {
 
     /// Wait for pings instead of checking, for a cron job, a backup or a
     /// worker. Say when with --every (1m to 30d), --cron or --task.
-    #[arg(long, conflicts_with_all = ["service", "url"])]
+    #[arg(long, conflicts_with_all = ["service", "endpoint"])]
     pub heartbeat: bool,
 
     /// A five-field cron saying when the job runs, read in --zone.
@@ -141,8 +142,8 @@ pub struct MonitorEditArgs {
     pub path: Option<String>,
 
     /// The new address of a URL monitor.
-    #[arg(long)]
-    pub url: Option<String>,
+    #[arg(long, value_name = "URL")]
+    pub endpoint: Option<String>,
 
     /// Check straight through the internal network from now on.
     #[arg(long, conflicts_with = "public")]
@@ -204,7 +205,7 @@ pub async fn run(client: &ApiClient, command: MonitorCommand, format: Format) ->
                 super::MonitorDraft {
                     project: &args.project,
                     service: args.service.as_deref(),
-                    url: args.url.as_deref(),
+                    url: args.endpoint.as_deref(),
                     path: args.path.as_deref(),
                     internal: args.internal,
                     every: args.every,
@@ -232,7 +233,7 @@ pub async fn run(client: &ApiClient, command: MonitorCommand, format: Format) ->
                 super::MonitorChange {
                     name: args.name.as_deref(),
                     path: args.path.as_deref(),
-                    url: args.url.as_deref(),
+                    url: args.endpoint.as_deref(),
                     via: if args.internal {
                         Some("internal")
                     } else if args.public {
@@ -388,7 +389,7 @@ mod tests {
             "add",
             "tienda",
             "api",
-            "--url",
+            "--endpoint",
             "https://example.com",
         ])
         .is_err());

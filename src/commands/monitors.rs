@@ -221,7 +221,7 @@ pub async fn add(client: &ApiClient, draft: MonitorDraft<'_>, format: Format) ->
     }
     if draft.service.is_none() == draft.url.is_none() {
         return Err(exit::Refused::invalid(
-            "di qué comprobar, que puede ser un servicio, una dirección con --url o un cron con --heartbeat",
+            "di qué comprobar, que puede ser un servicio, una dirección con --endpoint o un cron con --heartbeat",
         )
         .into());
     }
@@ -373,7 +373,7 @@ pub async fn edit(
         .is_none_or(Map::is_empty)
     {
         return Err(exit::Refused::invalid(
-            "nada que cambiar. Usa --name, --path, --url, --every, --timeout, --expect, --keyword, --failures, --wake, --cron, --zone o --grace",
+            "nada que cambiar. Usa --name, --path, --endpoint, --every, --timeout, --expect, --keyword, --failures, --wake, --cron, --zone o --grace",
         )
         .into());
     }
@@ -525,7 +525,7 @@ fn heartbeat_only_refusal(draft: &MonitorDraft<'_>) -> Option<&'static str> {
 
 fn heartbeat_refusal(draft: &MonitorDraft<'_>) -> Option<&'static str> {
     if draft.service.is_some() || draft.url.is_some() || draft.path.is_some() || draft.internal {
-        return Some("un monitor de cron no comprueba nada, sino que espera el aviso de tu trabajo, sin servicio, --url ni --path");
+        return Some("un monitor de cron no comprueba nada, sino que espera el aviso de tu trabajo, sin servicio, --endpoint ni --path");
     }
     if draft.timeout.is_some()
         || draft.expect.is_some()

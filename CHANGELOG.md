@@ -18,6 +18,13 @@ esto, que es la razón de que exista el archivo.
 
 ## Unreleased
 
+## v0.106.3 2026-12-25
+
+- **`monitors add` y `monitors edit` toman la dirección con `--endpoint`.** `--url` es siempre la instancia, y si la pones en
+  su sitio la CLI te avisa antes de conectarse. Hasta ahora esa dirección se tomaba por la instancia: si usaste `monitors add
+  --url` o `webhook add` con `--token` o `FUNDAIA_TOKEN`, ese token llegó a la dirección que escribiste. Revócalo y crea otro.
+- **`digest send` dice si no se puede enviar** cuando la instancia no tiene correo configurado.
+
 ## v0.106.0 2026-12-25
 
 - **Más rápida y pensada para agentes.** Los comandos sobre un servicio esperan menos: `logs` pasa de un segundo a menos de

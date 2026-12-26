@@ -41,6 +41,7 @@ pub enum EnvCommand {
     /// Change its name. Its slug, and every address in it, stays.
     Rename {
         project: String,
+        #[arg(id = "target_environment", value_name = "ENVIRONMENT")]
         environment: String,
         name: String,
     },
@@ -49,6 +50,7 @@ pub enum EnvCommand {
     /// their data, backups and hostnames). The default one cannot be deleted.
     Rm {
         project: String,
+        #[arg(id = "target_environment", value_name = "ENVIRONMENT")]
         environment: String,
 
         /// The environment's name or slug, typed back.
@@ -59,6 +61,7 @@ pub enum EnvCommand {
     /// Which server an environment runs on, and how its last move went.
     Server {
         project: String,
+        #[arg(id = "target_environment", value_name = "ENVIRONMENT")]
         environment: String,
     },
 
@@ -67,6 +70,7 @@ pub enum EnvCommand {
     /// commit or image, and the old containers drain and stop.
     Move {
         project: String,
+        #[arg(id = "target_environment", value_name = "ENVIRONMENT")]
         environment: String,
 
         /// The server to move it to.
@@ -84,6 +88,7 @@ pub enum EnvCommand {
     /// to take the expiry away. The default environment never expires.
     Expire {
         project: String,
+        #[arg(id = "target_environment", value_name = "ENVIRONMENT")]
         environment: String,
 
         /// How long it lives from now, or `never`.
@@ -142,6 +147,7 @@ pub enum EnvCommand {
     /// servers carrying every one. It does not move by itself.
     Require {
         project: String,
+        #[arg(id = "target_environment", value_name = "ENVIRONMENT")]
         environment: String,
 
         /// The labels it requires, replacing the ones it had.
@@ -165,12 +171,14 @@ pub enum EnvCommand {
     /// restore or volume removal in it, from here, the web or MCP.
     Protect {
         project: String,
+        #[arg(id = "target_environment", value_name = "ENVIRONMENT")]
         environment: String,
     },
 
     /// Take the protection off. Needs its name typed back.
     Unprotect {
         project: String,
+        #[arg(id = "target_environment", value_name = "ENVIRONMENT")]
         environment: String,
 
         /// The environment's name or slug, typed back.

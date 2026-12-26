@@ -23,6 +23,7 @@ pub enum WebhookCommand {
     /// printed once. Every event unless `--events` narrows it.
     Add {
         project: String,
+        #[arg(id = "webhook_url", value_name = "URL")]
         url: String,
 
         /// What to call it. The service it posts to (Slack, Telegram…) or the

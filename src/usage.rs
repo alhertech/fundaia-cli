@@ -28,6 +28,10 @@ const SPOKEN_AS: &[(&str, &str)] = &[
 ];
 const SPOKEN_AS_POSITIONAL: [&str; 4] = ["--project", "--service", "--text", "--id"];
 
+const MONITORS_WITH_AN_ADDRESS: [&str; 2] = ["monitors add", "monitors edit"];
+const INSTANCE_IN_PLACE_OF_ADDRESS: &str =
+    "--url es la instancia de Fundaia y va antes de `monitors`. La dirección que se vigila va en --endpoint";
+
 pub struct Invocation {
     pub cli: Cli,
     pub words: Vec<String>,
@@ -173,11 +177,23 @@ where
         .iter()
         .map(|word| word.as_ref().to_string_lossy().into_owned())
         .collect();
+    let path = path.join(" ");
+    if takes_the_instance_for_an_address(root, &path, &words) {
+        return Err(root.error(ErrorKind::ArgumentConflict, INSTANCE_IN_PLACE_OF_ADDRESS));
+    }
     Ok(Invocation {
         cli,
         words: without_globals(root, &words),
-        reads: effect_of(&path.join(" ")) == "reads",
+        reads: effect_of(&path) == "reads",
     })
+}
+
+fn takes_the_instance_for_an_address(root: &Command, path: &str, words: &[String]) -> bool {
+    MONITORS_WITH_AN_ADDRESS.contains(&path)
+        && words[Trail::of(root, words).stop..]
+            .iter()
+            .take_while(|word| *word != "--")
+            .any(|word| word == "--url" || word.starts_with("--url="))
 }
 
 fn is_a_misuse(error: &clap::Error) -> bool {
@@ -599,6 +615,47 @@ mod tests {
     #[test]
     fn it_should_know_that_the_services_of_a_project_are_a_read() {
         assert!(parse(typed("fundaia services tienda")).is_ok_and(|invocation| invocation.reads));
+    }
+
+    #[test]
+    fn it_should_refuse_the_instance_where_a_monitor_takes_its_address() {
+        assert!(parse(typed(
+            "fundaia monitors add tienda --url https://status.example.test"
+        ))
+        .is_err());
+    }
+
+    #[test]
+    fn it_should_read_the_instance_before_a_monitor() {
+        let line = "fundaia --url https://fundaia.example.test monitors edit tienda web --name api";
+        assert!(parse(typed(line)).is_ok());
+    }
+
+    #[test]
+    fn it_should_keep_the_global_options_apart_from_what_a_command_takes() {
+        let root = Cli::command();
+        let globals: Vec<&str> = root
+            .get_arguments()
+            .filter(|argument| argument.is_global_set())
+            .map(|argument| argument.get_id().as_str())
+            .collect();
+        let mut shared = Vec::new();
+        let mut waiting: Vec<(String, &Command)> = vec![(String::new(), &root)];
+        while let Some((path, command)) = waiting.pop() {
+            for child in command.get_subcommands() {
+                let here = format!("{path} {}", child.get_name());
+                shared.extend(
+                    child
+                        .get_arguments()
+                        .map(|argument| argument.get_id().as_str())
+                        .filter(|name| globals.contains(name))
+                        .map(|name| format!("{} {name}", here.trim())),
+                );
+                waiting.push((here, child));
+            }
+        }
+        shared.sort();
+        assert_eq!(shared, ["login url", "logout profile"]);
     }
 
     #[test]
