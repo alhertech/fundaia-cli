@@ -57,6 +57,16 @@ mod tests {
     }
 
     #[test]
+    fn it_should_say_that_a_variable_deploys_an_active_service_again() {
+        assert!(GUIDE.contains("deploy the service again if it is\n  active"));
+    }
+
+    #[test]
+    fn it_should_name_the_option_that_reveals_a_secret() {
+        assert!(GUIDE.contains("`fundaia variables list --reveal`"));
+    }
+
+    #[test]
     fn it_should_close_every_delimiter_on_the_line_that_opened_it() {
         let wrapped: Vec<&str> = GUIDE
             .lines()

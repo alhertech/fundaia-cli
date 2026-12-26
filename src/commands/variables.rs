@@ -291,6 +291,13 @@ pub async fn set_variable(
     Ok(())
 }
 
+fn unknown_key(service_name: &str, key: &str) -> anyhow::Error {
+    Refused::not_found(format!(
+        "`{service_name}` no define ninguna variable llamada `{key}`"
+    ))
+    .into()
+}
+
 pub async fn seal_variable(
     client: &ApiClient,
     project_reference: &str,
@@ -302,10 +309,7 @@ pub async fn seal_variable(
 
     let variables = client.variables(&service.id).await?;
     let Some(variable) = variables.into_iter().find(|variable| variable.key == key) else {
-        bail!(
-            "`{}` no define ninguna variable llamada `{key}`",
-            service.name
-        );
+        return Err(unknown_key(&service.name, key));
     };
 
     if variable.is_sealed() {
@@ -354,10 +358,7 @@ pub async fn unset_variable(
 
     let variables = client.variables(&service.id).await?;
     let Some(variable) = variables.into_iter().find(|variable| variable.key == key) else {
-        bail!(
-            "`{}` no define ninguna variable llamada `{key}`",
-            service.name
-        );
+        return Err(unknown_key(&service.name, key));
     };
 
     client.remove_variable(&variable.id).await?;
@@ -377,7 +378,7 @@ pub async fn import_variables(
     file: &str,
     secret: bool,
 ) -> Result<()> {
-    let variables = dotenv::variables_in(&read_text(file)?, secret);
+    let variables = dotenv::variables_in(&read_text(file)?, secret)?;
 
     if variables.is_empty() {
         bail!("no hay ninguna variable en {file}");

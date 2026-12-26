@@ -4,6 +4,7 @@ use owo_colors::OwoColorize;
 
 use crate::api::client::{ApiClient, LogFilter};
 use crate::api::models::LogLine;
+use crate::exit::Refused;
 use crate::output;
 use crate::output::Format;
 use crate::render::logs::{render_line, LineFormat};
@@ -70,12 +71,15 @@ pub async fn run(client: &ApiClient, args: &LogsArgs, output_format: Format) -> 
     };
 
     let Some(deployment) = chosen else {
-        if output_format.is_json() {
-            return Ok(());
+        if let Some(wanted) = args.deployment {
+            return Err(Refused::not_found(format!(
+                "`{}` no tiene ningún despliegue #{wanted}",
+                service.name
+            ))
+            .into());
         }
-        match args.deployment {
-            Some(wanted) => println!("`{}` no tiene ningún despliegue #{wanted}.", service.name),
-            None => println!("`{}` no se ha desplegado todavía.", service.name),
+        if !output_format.is_json() {
+            println!("`{}` no se ha desplegado todavía.", service.name);
         }
         return Ok(());
     };

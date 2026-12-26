@@ -20,14 +20,14 @@ This is the orientation. `fundaia schema --brief --json` lists every command in 
   MCP tool error carries: `{ error: { code, message, exit, retryable, causes?, hint? } }`.
   Arguments that do not parse add `usage` and, when it can be told, `suggestion`: the command corrected.
 - **The exit code says which kind of failure it was**, before anything is read. `3` is nothing by
-  that name, `4` a refusal, `5` no token, `6` no reach, `7` a name taken, a deployment running or
-  a frozen environment (`--force` deploys anyway), `8` a rate limit, `9` GitHub or the machine,
-  `10` the instance unreachable, `11` the deployment itself failed, `1` a bug here, `2` arguments
+  that name, `4` a refusal, `5` no token, `6` no reach, `7` a name taken, a deployment running,
+  nothing to cancel or a frozen environment (`--force` deploys anyway), `8` a rate limit,
+  `9` GitHub or the machine, `10` the instance unreachable, `11` the deployment itself failed, `1` a bug here, `2` arguments
   that did not parse. `retryable` in the JSON says which of them repeating will help: `8`, `9`,
   `10` and `1`, and nothing else.
 - **Commands that wait:** `deploy`, `database upgrade`, `database pooler`, `backups restore`, `backups rollback`, `workflows wait`
   and `security scan --wait` come back when the thing is over and exit non-zero (`11`) when a
-  deployment, a database upgrade or a run failed.
+  deployment, a database upgrade, a run or a scan failed.
 - **Nothing ever prompts.** Every destructive command takes `--confirm <name>`: the name of the
   thing, not a `yes`, so that passing it means having read which thing is about to go. A
   protected environment asks the same of deploys and variables: `--confirm production`.
@@ -67,12 +67,13 @@ This is the orientation. `fundaia schema --brief --json` lists every command in 
 - **Renaming a service is a contract change, not a label.** The expressions that name it and the
   internal addresses that call it are rewritten with it, and both sides redeploy. Its public
   hostname follows on the next deployment.
-- **Changing a variable does not touch the running container.** A variable is read when a
-  container starts. `fundaia variables set` and the service keeps running on the old value until
-  something deploys it.
-- **No surface returns the value of a secret.** That is deliberate and there is no flag for it. A
-  sealed variable keeps reaching the container and stops being readable by anybody, including
-  whoever sealed it.
+- **Changing a variable does not touch the running container.** A container gets its variables
+  when it is created, so `variables set`, `unset` and `import` deploy the service again if it is
+  active. Asleep or stopped, it gets them at its next deployment: waking it is not enough.
+- **No surface returns the value of a secret.** Only revealing does, one by one in the panel or
+  with `fundaia variables list --reveal`, and each one is recorded. A sealed
+  variable keeps reaching the container and stops being readable by anybody, including whoever
+  sealed it.
 - **Data runs from here, and a write is rehearsed first.** Queries against a database run from
   here: a query is read-only, execute_sql writes one statement, and preview rehearses it first.
   PostgreSQL, MySQL, SQLite and ClickHouse take SQL and MongoDB a JSON command document

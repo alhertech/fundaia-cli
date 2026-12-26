@@ -1,6 +1,6 @@
 use std::time::Duration;
 
-use anyhow::{anyhow, Result};
+use anyhow::Result;
 use owo_colors::OwoColorize;
 use serde::Serialize;
 
@@ -194,7 +194,9 @@ fn deployment_to_cancel<'a>(
         None => deployments
             .iter()
             .find(|deployment| is_in_flight(&deployment.status))
-            .ok_or_else(|| anyhow!("`{service_name}` has no deployment in flight")),
+            .ok_or_else(|| {
+                Refused::conflict(format!("`{service_name}` has no deployment in flight")).into()
+            }),
     }
 }
 

@@ -464,7 +464,7 @@ dependencies = [
 
 [[package]]
 name = "fundaia-cli"
-version = "0.106.3"
+version = "0.107.0"
 dependencies = [
  "anyhow",
  "base64",

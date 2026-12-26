@@ -114,6 +114,13 @@ impl Refused {
         }
     }
 
+    pub fn conflict(message: impl Into<String>) -> Self {
+        Self {
+            message: message.into(),
+            exit: Exit::Conflict,
+        }
+    }
+
     pub fn upstream(message: impl Into<String>) -> Self {
         Self {
             message: message.into(),
@@ -164,6 +171,17 @@ impl std::fmt::Display for BackupRestoreFailed {
 impl std::error::Error for BackupRestoreFailed {}
 
 #[derive(Debug)]
+pub struct SecurityScanFailed(pub String);
+
+impl std::fmt::Display for SecurityScanFailed {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.write_str(&self.0)
+    }
+}
+
+impl std::error::Error for SecurityScanFailed {}
+
+#[derive(Debug)]
 pub struct ChildExit(pub i32);
 
 impl std::fmt::Display for ChildExit {
@@ -186,6 +204,7 @@ pub fn classify(error: &anyhow::Error) -> Exit {
     if error.downcast_ref::<DeploymentFailed>().is_some()
         || error.downcast_ref::<DatabaseUpgradeFailed>().is_some()
         || error.downcast_ref::<BackupRestoreFailed>().is_some()
+        || error.downcast_ref::<SecurityScanFailed>().is_some()
     {
         return Exit::DeploymentFailed;
     }
@@ -226,6 +245,12 @@ const DATABASE_UPGRADE_HINT: &str =
 const BACKUP_RESTORE_HINT: &str =
     "La restauración ha fallado, y `fundaia backups restores <proyecto> <servicio>` dice en qué fase paró.";
 
+const SECURITY_SCAN_HINT: &str =
+    "El análisis ha fallado, y `fundaia security show <id>` dice por qué.";
+
+const NOTHING_IN_FLIGHT_HINT: &str =
+    "No hay nada que cancelar, y `fundaia history <proyecto> <servicio>` dice cómo acabó cada despliegue.";
+
 const NO_DNS_CONNECTION: &str = "no-connection";
 
 const NO_DNS_CONNECTION_HINT: &str =
@@ -252,6 +277,12 @@ pub fn hint_for(error: &anyhow::Error, exit: Exit) -> Option<&'static str> {
     }
     if error.downcast_ref::<BackupRestoreFailed>().is_some() {
         return Some(BACKUP_RESTORE_HINT);
+    }
+    if error.downcast_ref::<SecurityScanFailed>().is_some() {
+        return Some(SECURITY_SCAN_HINT);
+    }
+    if exit == Exit::Conflict && error.downcast_ref::<Refused>().is_some() {
+        return Some(NOTHING_IN_FLIGHT_HINT);
     }
     hint(exit)
 }

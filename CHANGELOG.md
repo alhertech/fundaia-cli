@@ -18,6 +18,13 @@ esto, que es la razón de que exista el archivo.
 
 ## Unreleased
 
+## v0.107.0 2026-12-26
+
+- **`variables import` lee los valores de varias líneas entre comillas** y avisa si unas comillas no se cierran, en vez de
+  guardar el valor a medias.
+- **`variables seal`, `variables unset`, `cancel`, `logs --deployment` y `security scan --wait` salen con el código que
+  dice la guía**, para que un script sepa qué ha pasado.
+
 ## v0.106.3 2026-12-25
 
 - **`monitors add` y `monitors edit` toman la dirección con `--endpoint`.** `--url` es siempre la instancia, y si la pones en

@@ -8,7 +8,7 @@ use crate::api::client::ApiClient;
 use crate::api::models::{Deployment, SecurityScan};
 use crate::commands::consumption::format_money;
 use crate::commands::incidents;
-use crate::exit::Refused;
+use crate::exit::{Refused, SecurityScanFailed};
 use crate::output::Format;
 use crate::render::progress::ProgressLine;
 use crate::render::table::{truncate, Cell, Table};
@@ -135,11 +135,23 @@ pub async fn scan(
     };
     progress.clear();
 
-    if format.answered_in_json(&finished.raw) {
+    if !format.answered_in_json(&finished.raw) {
+        print_scan(&finished.body.scan);
+    }
+    settled(&finished.body.scan)
+}
+
+fn settled(scan: &SecurityScan) -> Result<()> {
+    if scan.status != "failed" {
         return Ok(());
     }
-    print_scan(&finished.body.scan);
-    Ok(())
+    Err(
+        SecurityScanFailed(scan.failure_message.as_deref().map_or_else(
+            || format!("el análisis {} no terminó bien", scan.id),
+            sanitise::plain,
+        ))
+        .into(),
+    )
 }
 
 pub async fn show(client: &ApiClient, scan_id: &str, format: Format) -> Result<()> {
