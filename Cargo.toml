@@ -1,6 +1,6 @@
 [package]
 name = "fundaia-cli"
-version = "0.107.0"
+version = "0.108.0"
 edition = "2021"
 rust-version = "1.89"
 description = "Command line for the Fundaia deployment platform: projects, services, variables, deployments, logs and metrics"

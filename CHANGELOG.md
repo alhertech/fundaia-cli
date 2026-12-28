@@ -18,6 +18,13 @@ esto, que es la razón de que exista el archivo.
 
 ## Unreleased
 
+## v0.108.0 2026-12-26
+
+- **`platform-status maintenance edit` corrige el texto de un mantenimiento anunciado** sin cancelarlo ni mover sus horas. Es
+  para quien administra la instancia.
+- **`platform-status` admite el texto en inglés** de un incidente, de sus novedades y de un mantenimiento, con
+  `--english-title` y `--english-message`.
+
 ## v0.107.0 2026-12-26
 
 - **`variables import` lee los valores de varias líneas entre comillas** y avisa si unas comillas no se cierran, en vez de

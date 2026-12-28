@@ -89,6 +89,8 @@ pub struct StatusTimeline {
     pub incidents: Vec<StatusIncident>,
     #[serde(default)]
     pub maintenance: Vec<StatusMaintenance>,
+    #[serde(default)]
+    pub subscribers: Option<u64>,
 }
 
 #[derive(Debug, Deserialize)]

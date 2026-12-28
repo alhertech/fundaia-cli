@@ -229,6 +229,7 @@ const EFFECT_OF: &[(&str, &str)] = &[
     ("platform-status maintenance", "reads"),
     ("platform-status maintenance list", "reads"),
     ("platform-status maintenance add", "writes"),
+    ("platform-status maintenance edit", "writes"),
     ("platform-status maintenance cancel", "writes"),
     ("workspace 2fa", "writes"),
     ("import", "starts"),

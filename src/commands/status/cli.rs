@@ -135,6 +135,9 @@ pub enum PlatformIncidentCommand {
     Open {
         #[command(flatten)]
         incident: IncidentFields,
+
+        #[command(flatten)]
+        english: EnglishFields,
     },
 
     /// Post an update with a state and what visitors should know.
@@ -144,6 +147,9 @@ pub enum PlatformIncidentCommand {
 
         #[command(flatten)]
         update: UpdateFields,
+
+        #[command(flatten)]
+        english: EnglishFields,
     },
 
     /// Close it with a last update.
@@ -152,6 +158,9 @@ pub enum PlatformIncidentCommand {
 
         #[arg(long)]
         message: Option<String>,
+
+        #[command(flatten)]
+        english: EnglishFields,
     },
 
     /// Delete it and its timeline.
@@ -167,10 +176,54 @@ pub enum PlatformMaintenanceCommand {
     Add {
         #[command(flatten)]
         window: MaintenanceFields,
+
+        #[command(flatten)]
+        english: EnglishFields,
+    },
+
+    /// Correct what an announced window says while it has not ended. Its dates
+    /// and what it affects stay as they are.
+    Edit {
+        /// Its id (`smt_…`) or its exact title.
+        maintenance: String,
+
+        #[command(flatten)]
+        words: MaintenanceWordsFields,
     },
 
     /// Cancel an upcoming window, or end a running one now.
     Cancel { maintenance: String },
+}
+
+#[derive(Args)]
+pub struct EnglishFields {
+    /// The title in English, for /en/status, which shows the Spanish one without it.
+    #[arg(long)]
+    pub english_title: Option<String>,
+
+    /// The message in English, for /en/status, which shows the Spanish one without it.
+    #[arg(long)]
+    pub english_message: Option<String>,
+}
+
+#[derive(Args)]
+#[group(required = true, multiple = true)]
+pub struct MaintenanceWordsFields {
+    /// The new title.
+    #[arg(long)]
+    pub title: Option<String>,
+
+    /// The new message; an empty one removes it.
+    #[arg(long)]
+    pub message: Option<String>,
+
+    /// The new title in English; an empty one removes it.
+    #[arg(long)]
+    pub english_title: Option<String>,
+
+    /// The new message in English; an empty one removes it.
+    #[arg(long)]
+    pub english_message: Option<String>,
 }
 
 #[derive(Args)]
@@ -250,31 +303,59 @@ pub async fn platform(
     }
 }
 
-pub fn incident_draft(fields: IncidentFields) -> super::IncidentDraft {
+impl From<MaintenanceWordsFields> for super::MaintenanceWords {
+    fn from(fields: MaintenanceWordsFields) -> Self {
+        Self {
+            title: fields.title,
+            message: fields.message,
+            english: super::English {
+                title: fields.english_title,
+                message: fields.english_message,
+            },
+        }
+    }
+}
+
+impl From<EnglishFields> for super::English {
+    fn from(fields: EnglishFields) -> Self {
+        Self {
+            title: fields.english_title,
+            message: fields.english_message,
+        }
+    }
+}
+
+pub fn incident_draft(fields: IncidentFields, english: super::English) -> super::IncidentDraft {
     super::IncidentDraft {
         title: fields.title,
         impact: fields.impact,
         services: fields.services.as_deref().map(visibility::services_of),
         state: fields.state,
         message: fields.message,
+        english,
     }
 }
 
-pub fn update_body(fields: &UpdateFields) -> serde_json::Value {
+pub fn update_body(fields: &UpdateFields, english: &super::English) -> serde_json::Value {
     super::update_body(
         fields.state.as_deref(),
         &fields.message,
         fields.impact.as_deref(),
+        english,
     )
 }
 
-pub fn maintenance_draft(fields: MaintenanceFields) -> super::MaintenanceDraft {
+pub fn maintenance_draft(
+    fields: MaintenanceFields,
+    english: super::English,
+) -> super::MaintenanceDraft {
     super::MaintenanceDraft {
         title: fields.title,
         starts: fields.starts,
         ends: fields.ends,
         services: fields.services.as_deref().map(visibility::services_of),
         message: fields.message,
+        english,
     }
 }
 
@@ -291,7 +372,7 @@ async fn project_incident(
             super::open_incident(
                 client,
                 StatusTarget::Project(&project),
-                incident_draft(incident),
+                incident_draft(incident, super::English::default()),
                 format,
             )
             .await
@@ -305,7 +386,7 @@ async fn project_incident(
                 client,
                 StatusTarget::Project(&project),
                 &incident,
-                update_body(&update),
+                update_body(&update, &super::English::default()),
                 format,
             )
             .await
@@ -319,7 +400,7 @@ async fn project_incident(
                 client,
                 StatusTarget::Project(&project),
                 &incident,
-                message.as_deref(),
+                super::resolve_body(message.as_deref(), &super::English::default()),
                 format,
             )
             .await
@@ -343,7 +424,7 @@ async fn project_maintenance(
             super::schedule_maintenance(
                 client,
                 StatusTarget::Project(&project),
-                maintenance_draft(window),
+                maintenance_draft(window, super::English::default()),
                 format,
             )
             .await
@@ -372,31 +453,39 @@ async fn platform_incident(
         PlatformIncidentCommand::List => {
             super::incidents(client, StatusTarget::Platform, format).await
         }
-        PlatformIncidentCommand::Open { incident } => {
+        PlatformIncidentCommand::Open { incident, english } => {
             super::open_incident(
                 client,
                 StatusTarget::Platform,
-                incident_draft(incident),
+                incident_draft(incident, english.into()),
                 format,
             )
             .await
         }
-        PlatformIncidentCommand::Update { incident, update } => {
+        PlatformIncidentCommand::Update {
+            incident,
+            update,
+            english,
+        } => {
             super::update_incident(
                 client,
                 StatusTarget::Platform,
                 &incident,
-                update_body(&update),
+                update_body(&update, &english.into()),
                 format,
             )
             .await
         }
-        PlatformIncidentCommand::Resolve { incident, message } => {
+        PlatformIncidentCommand::Resolve {
+            incident,
+            message,
+            english,
+        } => {
             super::resolve_incident(
                 client,
                 StatusTarget::Platform,
                 &incident,
-                message.as_deref(),
+                super::resolve_body(message.as_deref(), &english.into()),
                 format,
             )
             .await
@@ -416,14 +505,17 @@ async fn platform_maintenance(
         PlatformMaintenanceCommand::List => {
             super::maintenance(client, StatusTarget::Platform, format).await
         }
-        PlatformMaintenanceCommand::Add { window } => {
+        PlatformMaintenanceCommand::Add { window, english } => {
             super::schedule_maintenance(
                 client,
                 StatusTarget::Platform,
-                maintenance_draft(window),
+                maintenance_draft(window, english.into()),
                 format,
             )
             .await
+        }
+        PlatformMaintenanceCommand::Edit { maintenance, words } => {
+            super::correct_maintenance(client, &maintenance, words.into(), format).await
         }
         PlatformMaintenanceCommand::Cancel { maintenance } => {
             super::cancel_maintenance(client, StatusTarget::Platform, &maintenance, format).await
@@ -551,5 +643,88 @@ mod tests {
                 })
             }
         ));
+    }
+
+    #[test]
+    fn it_should_read_the_english_of_a_platform_incident() {
+        let cli = Cli::try_parse_from([
+            "fundaia",
+            "platform-status",
+            "incident",
+            "open",
+            "--title",
+            "Va lento",
+            "--message",
+            "Mirando.",
+            "--english-title",
+            "Running slowly",
+        ])
+        .unwrap();
+        assert!(matches!(
+            cli.command,
+            Command::PlatformStatus {
+                command: Some(StatusTimelineCommand::Incident {
+                    command: PlatformIncidentCommand::Open {
+                        english: EnglishFields {
+                            english_title: Some(_),
+                            english_message: None,
+                        },
+                        ..
+                    }
+                })
+            }
+        ));
+    }
+
+    #[test]
+    fn it_should_give_no_english_to_the_page_of_a_project() {
+        assert!(Cli::try_parse_from([
+            "fundaia",
+            "status-page",
+            "incident",
+            "open",
+            "tienda",
+            "--title",
+            "Va lento",
+            "--message",
+            "Mirando.",
+            "--english-title",
+            "Running slowly",
+        ])
+        .is_err());
+    }
+
+    #[test]
+    fn it_should_correct_a_platform_maintenance_with_one_of_its_words() {
+        let cli = Cli::try_parse_from([
+            "fundaia",
+            "platform-status",
+            "maintenance",
+            "edit",
+            "smt_1",
+            "--english-title",
+            "Restart",
+        ])
+        .unwrap();
+        assert!(matches!(
+            cli.command,
+            Command::PlatformStatus {
+                command: Some(StatusTimelineCommand::Maintenance {
+                    command: PlatformMaintenanceCommand::Edit { .. }
+                })
+            }
+        ));
+    }
+
+    #[test]
+    fn it_should_not_correct_a_platform_maintenance_with_nothing() {
+        assert!(Cli::try_parse_from([
+            "fundaia",
+            "platform-status",
+            "maintenance",
+            "edit",
+            "smt_1",
+        ])
+        .is_err());
     }
 }

@@ -37,12 +37,19 @@ async fn resolve(client: &ApiClient, target: &StatusTarget<'_>) -> Result<Resolv
     }
 }
 
+#[derive(Default)]
+pub struct English {
+    pub title: Option<String>,
+    pub message: Option<String>,
+}
+
 pub struct IncidentDraft {
     pub title: String,
     pub impact: Option<String>,
     pub services: Option<Vec<String>>,
     pub state: Option<String>,
     pub message: String,
+    pub english: English,
 }
 
 pub struct MaintenanceDraft {
@@ -51,12 +58,24 @@ pub struct MaintenanceDraft {
     pub ends: String,
     pub services: Option<Vec<String>>,
     pub message: Option<String>,
+    pub english: English,
+}
+
+pub struct MaintenanceWords {
+    pub title: Option<String>,
+    pub message: Option<String>,
+    pub english: English,
 }
 
 fn put(body: &mut Map<String, Value>, key: &str, value: Option<&str>) {
     if let Some(value) = value {
         body.insert(key.to_owned(), Value::String(value.to_owned()));
     }
+}
+
+fn put_english(body: &mut Map<String, Value>, english: &English) {
+    put(body, "englishTitle", english.title.as_deref());
+    put(body, "englishMessage", english.message.as_deref());
 }
 
 fn put_list(body: &mut Map<String, Value>, key: &str, value: Option<&[String]>) {
@@ -75,20 +94,28 @@ pub fn incident_body(draft: &IncidentDraft) -> Value {
     put_list(&mut body, "components", draft.services.as_deref());
     put(&mut body, "state", draft.state.as_deref());
     put(&mut body, "message", Some(&draft.message));
+    put_english(&mut body, &draft.english);
     Value::Object(body)
 }
 
-pub fn update_body(state: Option<&str>, message: &str, impact: Option<&str>) -> Value {
+pub fn update_body(
+    state: Option<&str>,
+    message: &str,
+    impact: Option<&str>,
+    english: &English,
+) -> Value {
     let mut body = Map::new();
     put(&mut body, "state", state);
     put(&mut body, "message", Some(message));
     put(&mut body, "impact", impact);
+    put_english(&mut body, english);
     Value::Object(body)
 }
 
-pub fn resolve_body(message: Option<&str>) -> Value {
+pub fn resolve_body(message: Option<&str>, english: &English) -> Value {
     let mut body = Map::new();
     put(&mut body, "message", message);
+    put_english(&mut body, english);
     Value::Object(body)
 }
 
@@ -99,6 +126,15 @@ pub fn maintenance_body(draft: &MaintenanceDraft) -> Value {
     put(&mut body, "endsAt", Some(&draft.ends));
     put_list(&mut body, "components", draft.services.as_deref());
     put(&mut body, "message", draft.message.as_deref());
+    put_english(&mut body, &draft.english);
+    Value::Object(body)
+}
+
+pub fn words_body(words: &MaintenanceWords) -> Value {
+    let mut body = Map::new();
+    put(&mut body, "title", words.title.as_deref());
+    put(&mut body, "message", words.message.as_deref());
+    put_english(&mut body, &words.english);
     Value::Object(body)
 }
 
@@ -201,6 +237,14 @@ pub fn print_incident(incident: &StatusIncident) {
     }
 }
 
+fn subscribers_sentence(subscribers: u64) -> String {
+    match subscribers {
+        0 => "Nadie recibe los avisos por correo todavía.".to_owned(),
+        1 => "Una persona recibe los avisos por correo.".to_owned(),
+        many => format!("{many} personas reciben los avisos por correo."),
+    }
+}
+
 pub async fn incidents(client: &ApiClient, target: StatusTarget<'_>, format: Format) -> Result<()> {
     let resolved = resolve(client, &target).await?;
     let answer = client.status_timeline(&resolved.base).await?;
@@ -209,7 +253,14 @@ pub async fn incidents(client: &ApiClient, target: StatusTarget<'_>, format: For
         return Ok(());
     }
 
-    let incidents = &answer.body.timeline.incidents;
+    let timeline = &answer.body.timeline;
+    if let Some(subscribers) = timeline.subscribers {
+        println!(
+            "  {}",
+            subscribers_sentence(subscribers).style(theme::muted())
+        );
+    }
+    let incidents = &timeline.incidents;
     if incidents.is_empty() {
         println!(
             "  {}",
@@ -277,12 +328,12 @@ pub async fn resolve_incident(
     client: &ApiClient,
     target: StatusTarget<'_>,
     incident: &str,
-    message: Option<&str>,
+    body: Value,
     format: Format,
 ) -> Result<()> {
     let resolved = resolve(client, &target).await?;
     let answer = client
-        .resolve_status_incident(&resolved.base, incident, &resolve_body(message))
+        .resolve_status_incident(&resolved.base, incident, &body)
         .await?;
 
     if format.answered_in_json(&answer.raw) {
@@ -389,6 +440,27 @@ pub async fn schedule_maintenance(
     Ok(())
 }
 
+pub async fn correct_maintenance(
+    client: &ApiClient,
+    maintenance: &str,
+    words: MaintenanceWords,
+    format: Format,
+) -> Result<()> {
+    let answer = client
+        .correct_platform_maintenance(maintenance, &words_body(&words))
+        .await?;
+
+    if format.answered_in_json(&answer.raw) {
+        return Ok(());
+    }
+    println!(
+        "  {} Mantenimiento \"{}\" corregido, con las mismas fechas",
+        theme::CHECK.style(theme::success()),
+        sanitise::plain(&answer.body.maintenance.title)
+    );
+    Ok(())
+}
+
 pub async fn cancel_maintenance(
     client: &ApiClient,
     target: StatusTarget<'_>,
@@ -483,7 +555,20 @@ mod tests {
             services: Some(vec!["api".to_owned()]),
             state: None,
             message: "Mirando.".to_owned(),
+            english: English::default(),
         }
+    }
+
+    #[test]
+    fn it_should_say_how_many_people_get_the_notices() {
+        assert_eq!(
+            [0, 1, 12].map(subscribers_sentence),
+            [
+                "Nadie recibe los avisos por correo todavía.",
+                "Una persona recibe los avisos por correo.",
+                "12 personas reciben los avisos por correo."
+            ]
+        );
     }
 
     #[test]
@@ -498,7 +583,10 @@ mod tests {
 
     #[test]
     fn it_should_resolve_with_an_empty_body_without_a_message() {
-        assert_eq!(resolve_body(None), serde_json::json!({}));
+        assert_eq!(
+            resolve_body(None, &English::default()),
+            serde_json::json!({})
+        );
     }
 
     #[test]
@@ -509,8 +597,37 @@ mod tests {
             ends: "2h".to_owned(),
             services: None,
             message: None,
+            english: English::default(),
         });
         assert_eq!(body["endsAt"], "2h");
+    }
+
+    #[test]
+    fn it_should_send_an_update_with_its_english() {
+        let english = English {
+            title: None,
+            message: Some("Still on it.".to_owned()),
+        };
+        assert_eq!(
+            update_body(None, "Seguimos.", None, &english),
+            serde_json::json!({ "message": "Seguimos.", "englishMessage": "Still on it." })
+        );
+    }
+
+    #[test]
+    fn it_should_correct_only_the_words_somebody_wrote() {
+        let words = MaintenanceWords {
+            title: None,
+            message: None,
+            english: English {
+                title: Some("Restart".to_owned()),
+                message: Some(String::new()),
+            },
+        };
+        assert_eq!(
+            words_body(&words),
+            serde_json::json!({ "englishTitle": "Restart", "englishMessage": "" })
+        );
     }
 
     #[test]

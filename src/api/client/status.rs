@@ -66,6 +66,22 @@ impl ApiClient {
         self.post_answer(&format!("{base}/maintenance"), body).await
     }
 
+    pub async fn correct_platform_maintenance(
+        &self,
+        maintenance: &str,
+        body: &serde_json::Value,
+    ) -> Result<Answer<StatusMaintenanceAnswer>> {
+        self.answer(
+            Method::PATCH,
+            &format!(
+                "{PLATFORM_STATUS_BASE}/maintenance/{}",
+                escaped(maintenance)
+            ),
+            Some(body),
+        )
+        .await
+    }
+
     pub async fn cancel_status_maintenance(
         &self,
         base: &str,
